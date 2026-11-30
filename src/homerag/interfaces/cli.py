@@ -8,6 +8,7 @@ from typing import Annotated
 import typer
 
 from homerag.config import load_documents, load_experiment, load_limits, load_settings
+from homerag.demo.limits import UsageLedger
 from homerag.eval.dataset import check_references, load_golden
 from homerag.eval.report import compare_runs, format_cost, format_gate, format_metrics, load_run
 from homerag.eval.run import RUNS_ROOT, run_experiment
@@ -23,7 +24,6 @@ from homerag.ingest import (
     load_epub,
     save_book,
 )
-from homerag.limits import UsageLedger
 from homerag.llm import LLMUnavailableError
 from homerag.qa import answer, format_answer, load_resources
 from homerag.retrieval import format_results, search

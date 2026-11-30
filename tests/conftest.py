@@ -11,13 +11,13 @@ from ebooklib import epub
 
 from homerag.chunking import BLOCK_SEPARATOR
 from homerag.config import DocumentEntry, LanguageGateConfig, LimitsConfig, load_experiment
+from homerag.demo.limits import UsageLedger
 from homerag.embedding import Vectors
 from homerag.eval.dataset import GoldenQuestion
 from homerag.index import VectorIndex
 from homerag.ingest import html_to_blocks
 from homerag.interfaces.chat.documents import ChatDocument
 from homerag.language import build_detector
-from homerag.limits import UsageLedger
 from homerag.llm import Completion, LLMRequest
 from homerag.models import Block, Book, Chunk, Section, SectionRef, Usage
 from homerag.qa import Resources

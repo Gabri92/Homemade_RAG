@@ -2,9 +2,9 @@
 
 import pytest
 
+from homerag.demo.limits import UsageLedger
 from homerag.interfaces.chat.answers import UNAVAILABLE, History, header, respond, source_panel
 from homerag.interfaces.chat.documents import ChatDocument
-from homerag.limits import UsageLedger
 from homerag.llm import Completion, LLMRequest, LLMUnavailableError
 from homerag.models import Citation, Passage
 from tests.conftest import BASE, CHUNKS, ENTRY, IP, QUESTION, FakeLLM, chat_document

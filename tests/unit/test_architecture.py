@@ -11,6 +11,7 @@ import pytest
 
 SRC = Path("src")
 INTERFACES = "homerag.interfaces"
+DEMO = "homerag.demo"
 
 # Each external library and the only module (or package) allowed to import it.
 OWNERS = {
@@ -60,6 +61,16 @@ def test_the_core_never_imports_the_interfaces() -> None:
         module: sorted(i for i in imports if within(i, INTERFACES))
         for module, imports in MODULES.items()
         if not within(module, INTERFACES)
+    }
+
+    assert {m: i for m, i in offenders.items() if i} == {}
+
+
+def test_the_core_never_imports_the_demo() -> None:
+    offenders = {
+        module: sorted(i for i in imports if within(i, DEMO))
+        for module, imports in MODULES.items()
+        if not within(module, DEMO) and not within(module, INTERFACES)
     }
 
     assert {m: i for m, i in offenders.items() if i} == {}

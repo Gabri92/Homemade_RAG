@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from homerag.config import LimitsConfig
-from homerag.limits import (
+from homerag.demo.limits import (
     Spend,
     UsageLedger,
     check,
