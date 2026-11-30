@@ -21,7 +21,7 @@ OWNERS = {
     "lingua": "homerag.language",
     "ebooklib": "homerag.ingest.epub",
     "bs4": "homerag.ingest.epub",
-    "gradio": "homerag.interfaces.chat",
+    "gradio": "homerag.interfaces.chat.page",
     "typer": "homerag.interfaces.cli",
 }
 

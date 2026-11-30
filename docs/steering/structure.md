@@ -40,7 +40,10 @@ src/homerag/
     report.py    #   run files: result_rows, save_run, load_run, format_*, compare_runs (RUN_FORMAT)
   interfaces/    # what talks to a person (ADR 0012); the core never imports it
     cli.py       #   typer commands: dump, ingest, inspect, sections, index, search, ask, chat, eval check, eval run, eval compare
-    chat.py      #   local web chat (Gradio, ADR 0011): document menu, chat, source panel
+    chat/        #   local web chat (Gradio, ADR 0011): import its modules, nothing is re-exported
+      documents.py #   the documents offered: opened at start, models loaded in the background
+      answers.py   #   one question within the limits -> chat messages and source panels (no gradio)
+      page.py      #   the Gradio page: layout, style, events, launch
 .claude/               # Claude Code project settings: settings.json (hooks, deny reading .env), hooks/, agents/eval-analyst.md, skills/experiment/
 configs/experiments/   # one YAML per experiment: baseline.yaml is the Phase 3 starting point
 configs/documents.yaml # documents offered in the web chat: title, author, license, URL, experiment config, suggested questions
@@ -65,7 +68,7 @@ tests/                 # one kind of test = one folder (see conventions.md, "Tes
 ## Rules
 - **Interfaces apart from the core (ADR 0012):** everything that talks to a person lives in `interfaces/` (the CLI, the web chat, later the hosted demo). An interface reads input, calls the core's public functions (`qa`, `eval`, `ingest`, `index`, `retrieval`) and lays out what comes back, with no RAG logic of its own. The core never imports `interfaces/`.
 - **Dependencies flow one way:** `interfaces` → `qa` / `eval` → the rest. `models.py` imports no other project module.
-- **One external library, one module:** `anthropic` only in `llm.py`, `sentence_transformers`, `transformers` and `torch` only in `embedding.py`, `lingua` only in `language.py`, `ebooklib` and `bs4` only in `ingest/epub/`, `gradio` only in `interfaces/chat.py`, `typer` only in `interfaces/cli.py`. Replacing a technology then touches one file.
+- **One external library, one module:** `anthropic` only in `llm.py`, `sentence_transformers`, `transformers` and `torch` only in `embedding.py`, `lingua` only in `language.py`, `ebooklib` and `bs4` only in `ingest/epub/`, `gradio` only in `interfaces/chat/page.py`, `typer` only in `interfaces/cli.py`. Replacing a technology then touches one file.
 - These rules are checked by `tests/unit/test_architecture.py`: a new external library gets its line in `OWNERS` there.
 - **Interchangeable strategies = functions with the same signature in a dictionary.** Example:
   ```python
@@ -76,7 +79,7 @@ tests/                 # one kind of test = one folder (see conventions.md, "Tes
   ```
   The config picks the key. No classes, no factories.
 - **Split a module only when needed:** beyond ~300 lines, or when it holds two things that change for different reasons. At that point it becomes a package (`chunking/`) with the same name, or, when the two things are separate concepts, two modules named after them (`index.py` → `embedding.py` + `index.py`, ADR 0012).
-- **No logic in the interfaces:** `cli.py` reads arguments, calls the core, prints; `chat.py` reads the page, calls the core, lays out.
+- **No logic in the interfaces:** `cli.py` reads arguments, calls the core, prints; `chat/` reads the page, calls the core, lays out.
 
 ## When to grow the structure
 

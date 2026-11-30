@@ -1,0 +1,161 @@
+"""The Gradio page: document, chat and menu on the left, the cited section on the right.
+
+It reads the page, calls `answers.respond` and lays out what comes back. The only module
+of the project that imports gradio.
+"""
+
+from collections.abc import Sequence
+from typing import Any
+
+import gradio as gr
+from gradio.components.chatbot import ExampleMessage
+
+from homerag.config import DocumentEntry
+from homerag.interfaces.chat.answers import EMPTY_PANEL, History, header, pick_source, respond
+from homerag.interfaces.chat.documents import ChatDocument
+from homerag.limits import UsageLedger
+
+# Shown while the first question waits for the models (after a restart or the host's sleep).
+WARMING_UP = "The demo is starting up: this first answer takes a little longer."
+
+# Narrower than this, Gradio stacks the two columns: the source panel goes under the chat.
+NARROW_PX = 720
+
+# The page fills the window and never scrolls (Blocks(fill_height=True) makes it a flex
+# column): in each column only the chat and the source panel grow, the menu, the question
+# box and the source list keep their size, and long text scrolls inside the chat or the
+# panel. Gradio gives every child of an equal-height row's column a share of the free space,
+# hence the reset to `flex: 0 0 auto`. On a narrow screen the columns are stacked: the page
+# scrolls: the chat column (header included) fills the window, the panel under it most of it.
+CSS = f"""
+#chat-column > *, #source-column > * {{ flex: 0 0 auto !important; }}
+#chat-column > #chat-box, #source-column > #panel {{ flex: 1 1 0 !important; min-height: 0; }}
+#chat-box, #chat-box > .styler {{ display: flex !important; flex-direction: column;
+  flex: 1 1 0; min-height: 0; }}
+#chat-box #chat {{ flex: 1 1 0 !important; min-height: 200px; height: auto !important;
+  border: none !important; }}
+/* The question box keeps its height (a flex child may shrink and clip the send button),
+   with room around the text and the button. */
+#chat-box > .styler > .form {{ flex: 0 0 auto !important; }}
+#question {{ padding: 12px 14px !important; }}
+#question .input-container {{ align-items: center !important; gap: 8px; }}
+#question textarea {{ min-height: 36px; padding-top: 8px !important;
+  padding-bottom: 8px !important; }}
+#question .submit-button {{ flex: 0 0 auto; width: 36px; height: 36px; }}
+/* Inside a group Gradio resets its children's borders: give the suggestions theirs back. */
+#chat-box .example {{ border: 1px solid var(--border-color-primary) !important; }}
+#panel, #panel > .html-container, #panel .prose {{ display: flex !important;
+  flex-direction: column; flex: 1 1 0; min-height: 0; }}
+.source-panel {{ white-space: pre-wrap; line-height: 1.6; overflow-y: auto;
+  flex: 1 1 0; min-height: 120px; }}
+.source-panel mark {{ background: rgba(250, 199, 117, 0.45); color: inherit; padding: 1px 0; }}
+.source-title {{ font-weight: 600; margin-bottom: 4px; white-space: normal; }}
+.source-meta, .source-empty {{ opacity: 0.7; font-size: 0.9em; white-space: normal; }}
+@media (max-width: {NARROW_PX}px) {{
+  #doc-header h3 {{ font-size: 1.05em; margin-bottom: 2px; }}
+  #doc-header p {{ font-size: 0.85em; margin: 2px 0; }}
+  #chat-column {{ height: calc(100dvh - 32px); }}
+  #source-column {{ height: 85dvh; }}
+}}
+"""
+
+# A long section would open at its top, far from the passage: scroll the panel to the mark.
+SCROLL_TO_MARK = """() => setTimeout(() => {
+  const panel = document.querySelector(".source-panel");
+  const mark = panel && panel.querySelector("mark");
+  if (mark) panel.scrollTop = mark.offsetTop - panel.offsetTop - 24;
+}, 50)"""
+
+# On a narrow screen the panel is below the chat: picking a source scrolls the page to it.
+SCROLL_TO_PANEL = f"""() => {{
+  if (window.innerWidth <= {NARROW_PX}) {{
+    document.querySelector("#sources")?.scrollIntoView({{ behavior: "smooth", block: "start" }});
+  }}
+}}"""
+
+
+def suggestions(entry: DocumentEntry) -> list[ExampleMessage]:
+    """The document's suggested questions, shown in the empty chat: a click asks one."""
+    return [{"text": question} for question in entry.suggested_questions]
+
+
+def build_app(documents: Sequence[ChatDocument], ledger: UsageLedger) -> gr.Blocks:
+    """The page: document, chat and menu on the left, the cited section on the right.
+
+    Every event is private (no API docs, not callable by Gradio's client libraries), and the
+    limits are checked inside the handler anyway, so a direct HTTP call meets them too."""
+    by_title = {d.entry.title: d for d in documents}
+    first = documents[0]
+    app = gr.Blocks(title="homerag", analytics_enabled=False, fill_height=True)
+    with app:
+        with gr.Row(scale=1, equal_height=True, elem_id="main-row"):
+            # min_width decides when the columns stack: both fit side by side from NARROW_PX.
+            # The header is in the chat column, so on a phone the whole column fits the screen.
+            with gr.Column(scale=3, min_width=340, elem_id="chat-column"):
+                top = gr.Markdown(header(first.entry), elem_id="doc-header")
+                # One box for the conversation and the question; the menu in its own box.
+                with gr.Group(elem_id="chat-box"):
+                    chat = gr.Chatbot(
+                        label="Chat",
+                        buttons=["copy"],
+                        elem_id="chat",
+                        scale=1,
+                        examples=suggestions(first.entry),
+                    )
+                    box = gr.Textbox(
+                        placeholder="Ask a question about the document, in English",
+                        show_label=False,
+                        submit_btn=True,
+                        elem_id="question",
+                    )
+                menu = gr.Dropdown(list(by_title), value=first.entry.title, label="Document")
+            with gr.Column(scale=2, min_width=300, elem_id="source-column"):
+                sources = gr.Radio([], label="Sources of the last answer", elem_id="sources")
+                panel = gr.HTML(EMPTY_PANEL, elem_id="panel")
+        panels = gr.State({})
+
+        # Handlers return one Gradio update per output: values or components, hence Any.
+        def ask(
+            question: str, history: History, title: str, request: gr.Request
+        ) -> tuple[Any, ...]:
+            ip = request.client.host if request.client else "unknown"
+            document = by_title[title]
+            if not document.ready():
+                gr.Info(WARMING_UP)
+            history, labels, found = respond(question, history, document, ledger, ip)
+            first_label = labels[0] if labels else None
+            shown = found[first_label] if first_label else EMPTY_PANEL
+            return history, gr.Radio(labels, value=first_label), shown, found, ""
+
+        def ask_suggested(
+            picked: gr.SelectData, history: History, title: str, request: gr.Request
+        ) -> tuple[Any, ...]:
+            return ask(picked.value["text"], history, title, request)
+
+        def switch(title: str) -> tuple[Any, ...]:
+            entry = by_title[title].entry
+            chat_update = gr.Chatbot([], examples=suggestions(entry))
+            return header(entry), chat_update, gr.Radio([], value=None), EMPTY_PANEL, {}
+
+        answer_to = [chat, sources, panel, panels, box]
+        private = "private"
+        box.submit(ask, [box, chat, menu], answer_to, api_visibility=private)
+        chat.example_select(ask_suggested, [chat, menu], answer_to, api_visibility=private)
+        sources.input(pick_source, [sources, panels], panel, api_visibility=private)
+        sources.input(None, js=SCROLL_TO_PANEL)
+        menu.change(switch, menu, [top, chat, sources, panel, panels], api_visibility=private)
+        panel.change(None, js=SCROLL_TO_MARK)
+    app.queue(api_open=False)
+    return app
+
+
+def launch(documents: Sequence[ChatDocument], ledger: UsageLedger, port: int) -> None:
+    """Serve the chat on this machine only (no public link), until Ctrl+C."""
+    build_app(documents, ledger).launch(
+        server_name="127.0.0.1",
+        server_port=port,
+        share=False,
+        inbrowser=False,
+        css=CSS,
+        footer_links=["gradio", "settings"],  # no "Use via API" link
+    )
