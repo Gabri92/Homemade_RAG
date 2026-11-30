@@ -2,20 +2,24 @@
 
 import json
 from collections.abc import Callable
+from concurrent.futures import Future
 from pathlib import Path
 
 import numpy as np
 import pytest
 from ebooklib import epub
 
-from homerag.config import LanguageGateConfig
+from homerag.chunking import BLOCK_SEPARATOR
+from homerag.config import DocumentEntry, LanguageGateConfig, LimitsConfig, load_experiment
 from homerag.embedding import Vectors
 from homerag.eval.dataset import GoldenQuestion
 from homerag.index import VectorIndex
 from homerag.ingest import html_to_blocks
+from homerag.interfaces.chat.documents import ChatDocument
 from homerag.language import build_detector
+from homerag.limits import UsageLedger
 from homerag.llm import Completion, LLMRequest
-from homerag.models import Block, Chunk, SectionRef, Usage
+from homerag.models import Block, Book, Chunk, Section, SectionRef, Usage
 from homerag.qa import Resources
 
 MakeEpub = Callable[[list[tuple[str, str]]], Path]
@@ -180,3 +184,72 @@ def answer_or_verdict(request: LLMRequest) -> Completion:
         "end_turn",
         Usage(request.model, 100, 20, 0.01, latency_s=1.5, cached=True),
     )
+
+
+# --- a synthetic document for the web chat -----------------------------------------------
+
+CHAT_CFG = load_experiment(Path("configs/experiments/baseline.yaml"))
+ENTRY = DocumentEntry(
+    title="Synthetic Training Book",
+    author="A. Author",
+    url="https://example.org/book",
+    license="CC BY 4.0",
+    license_url="https://creativecommons.org/licenses/by/4.0/",
+    config=Path("configs/experiments/baseline.yaml"),
+    suggested_questions=("How long is the base period?", "What comes after base?"),
+)
+QUESTION = "How long is the base period?"
+
+BASE = SectionRef("base", ("Training periods", "Base"))
+BUILD = SectionRef("build", ("Training periods", "Build"))
+# A synthetic book and two chunks cut from it: the second runs from "base" into "build".
+BOOK = Book(
+    "b",
+    (
+        Section("base", "Base", 2, BASE.path, "body", True, (
+            Block("paragraph", "Base lasts eight synthetic weeks.", "ch.xhtml"),
+            Block("paragraph", "Then comes", "ch.xhtml"),
+        )),
+        Section("build", "Build", 2, BUILD.path, "body", True, (
+            Block("paragraph", "the build period.", "ch.xhtml"),
+        )),
+    ),
+)  # fmt: skip
+CHUNKS = (
+    Chunk("base#1", (BASE,), "Base lasts eight synthetic weeks.", "12"),
+    Chunk("base#2", (BASE, BUILD), f"Then comes{BLOCK_SEPARATOR}the build period.", None),
+)
+INDEX = VectorIndex(CHUNKS, np.array([[1.0, 0.0], [0.6, 0.8]], dtype=np.float32))
+
+
+LIMITS = LimitsConfig(
+    _env_file=None,
+    daily_budget_usd=0.001,
+    total_budget_usd=1.0,
+    visitor_questions_per_day=5,
+    visitor_questions_per_minute=5,
+    max_question_chars=100,
+)
+IP = "203.0.113.7"
+
+
+def chat_document(
+    reply: str, llm: FakeLLM | None = None, visitor_llm: FakeLLM | None = None
+) -> ChatDocument:
+    """A loaded document whose suggested and free questions share one fake LLM, unless told
+    apart."""
+    llm = llm or FakeLLM(reply)
+    return ChatDocument(ENTRY, CHAT_CFG, BOOK, loaded(llm), visitor_llm or llm)
+
+
+def loaded(llm: FakeLLM) -> Future[Resources]:
+    """Resources whose loading has already finished."""
+    future: Future[Resources] = Future()
+    future.set_result(fake_resources(INDEX, llm, CHAT_CFG.language_gate))
+    return future
+
+
+@pytest.fixture
+def ledger(tmp_path: Path) -> UsageLedger:
+    """The chat's usage ledger, empty, under LIMITS."""
+    return UsageLedger(tmp_path / "ledger.json", LIMITS)

@@ -181,7 +181,8 @@ def chat(
     Its cost and abuse limits come from the HOMERAG_* variables (ADR 0013): it does not
     start without them."""
     # Imported here: gradio takes seconds to import, and only this command needs it.
-    from homerag.interfaces.chat import launch, open_documents  # noqa: PLC0415
+    from homerag.interfaces.chat.documents import open_documents  # noqa: PLC0415
+    from homerag.interfaces.chat.page import launch  # noqa: PLC0415
 
     try:
         usage = UsageLedger(ledger, load_limits())
