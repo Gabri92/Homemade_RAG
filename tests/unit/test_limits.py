@@ -68,8 +68,14 @@ def test_messages_never_quote_a_limit_or_an_amount() -> None:
         assert "3" not in refusal.message
 
 
-def test_daily_limits_reopen_at_utc_midnight() -> None:
-    assert reopens(NOW) == "at 00:00 UTC (in 2 h 30 min)"
+@pytest.mark.parametrize(
+    ("hour", "minute", "wait"),
+    [(21, 30, "2 h 30 min"), (22, 0, "2 h"), (23, 15, "45 min"), (23, 59, "1 min")],
+)
+def test_daily_limits_reopen_at_utc_midnight(hour: int, minute: int, wait: str) -> None:
+    now = datetime(2026, 12, 1, hour, minute, tzinfo=UTC)
+
+    assert reopens(now) == f"at 00:00 UTC (in {wait})"
 
 
 def test_the_daily_budget_resets_the_next_day_and_the_total_never(tmp_path: Path) -> None:

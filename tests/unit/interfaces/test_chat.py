@@ -10,6 +10,7 @@ from homerag.chunking import BLOCK_SEPARATOR
 from homerag.config import DocumentEntry, LimitsConfig, load_experiment
 from homerag.index import VectorIndex
 from homerag.interfaces.chat import (
+    UNAVAILABLE,
     ChatDocument,
     History,
     build_app,
@@ -19,6 +20,7 @@ from homerag.interfaces.chat import (
     suggestions,
 )
 from homerag.limits import UsageLedger
+from homerag.llm import Completion, LLMRequest, LLMUnavailableError
 from homerag.models import Block, Book, Chunk, Citation, Passage, Section, SectionRef
 from tests.conftest import FakeLLM, fake_resources
 
@@ -115,6 +117,17 @@ def test_a_question_over_a_limit_gets_the_reason_and_no_llm_call(ledger: UsageLe
     assert history[0]["content"] == QUESTION
     assert "budget for this demo is used up" in history[1]["content"]
     assert (labels, panels) == ([], {})
+
+
+def test_the_api_not_answering_gets_a_plain_message(ledger: UsageLedger) -> None:
+    def down(request: LLMRequest) -> Completion:
+        raise LLMUnavailableError("over the spend limit")
+
+    history, labels, panels = ask(QUESTION, document("", FakeLLM(down)), ledger)
+
+    assert history[1]["content"] == UNAVAILABLE
+    assert (labels, panels) == ([], {})
+    assert ledger.spend.total_usd == 0
 
 
 def test_a_chunk_across_two_sections_opens_once_per_section_in_the_panel(
