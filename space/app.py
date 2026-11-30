@@ -24,7 +24,7 @@ from homerag.interfaces.cli import app
 
 if spaces is not None:
 
-    @spaces.GPU  # type: ignore[misc]
+    @spaces.GPU  # type: ignore[untyped-decorator]
     def _never_called() -> None:
         """Declared only so ZeroGPU starts the app; never called."""
 
