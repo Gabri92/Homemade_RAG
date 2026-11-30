@@ -26,6 +26,7 @@ src/homerag/
   index.py       # vector index: build, save, load, ensure_index, open_index (BM25 with 5.3)
   retrieval.py   # RETRIEVERS: dense (then bm25, RRF fusion, rerank in Phase 5); search, format_results
   language.py    # language gate: build_detector, is_english(text, detector, cfg), NOTICE
+  limits.py      # cost and abuse limits of the demo (ADR 0013): check, UsageLedger (spend on disk, visitors in memory)
   llm.py         # the single access point to the Anthropic API: LLMRequest -> Completion, cache, cost, prompts
   qa.py          # answer(question, resources, cfg) -> Answer: gate -> retrieve -> generate -> citations;
                  #   passages(answer, book): each cited section with the chunk the model read marked

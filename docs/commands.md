@@ -49,8 +49,11 @@ Answers are cached in `data/cache/llm/` (one JSON per request): asking the same 
 | `uv run homerag chat` | Web chat on http://127.0.0.1:7860, this machine only. Pick a document from `configs/documents.yaml` (for now the openly licensed one), ask in English, and check each answer: every cited chunk opens under the answer, and the source panel shows the whole cited section with the passage the model read highlighted. Needs each document's index and `ANTHROPIC_API_KEY`; about a cent per question, cached like `ask`. Ctrl+C to stop |
 | `uv run homerag chat --port 7861` | Same, on another port |
 | `uv run homerag chat --documents <file>.yaml` | Same, with another list of documents (title, author, license, URL, experiment config) |
+| `uv run homerag chat --ledger <file>.json` | Same, keeping the demo's spend in another file (default `data/usage/ledger.json`) |
 
 The first start loads bge-m3 and each index (about 20 s). Each question is answered on its own: follow-ups are not rewritten yet.
+
+The chat does not start without its cost and abuse limits (ADR 0013), set in `.env`: `HOMERAG_DAILY_BUDGET_USD`, `HOMERAG_TOTAL_BUDGET_USD`, `HOMERAG_ENDS_ON` (optional date), `HOMERAG_VISITOR_QUESTIONS_PER_DAY`, `HOMERAG_VISITOR_QUESTIONS_PER_MINUTE`, `HOMERAG_MAX_QUESTION_CHARS`. The spend so far, per day and in total, is in `data/usage/ledger.json`. Deleting it starts the total budget again.
 
 ## Golden set
 

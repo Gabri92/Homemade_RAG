@@ -4,18 +4,21 @@ from pathlib import Path
 
 import gradio as gr
 import numpy as np
+import pytest
 
 from homerag.chunking import BLOCK_SEPARATOR
-from homerag.config import DocumentEntry, load_experiment
+from homerag.config import DocumentEntry, LimitsConfig, load_experiment
 from homerag.index import VectorIndex
 from homerag.interfaces.chat import (
     ChatDocument,
+    History,
     build_app,
     header,
     respond,
     source_panel,
     suggestions,
 )
+from homerag.limits import UsageLedger
 from homerag.models import Block, Book, Chunk, Citation, Passage, Section, SectionRef
 from tests.conftest import FakeLLM, fake_resources
 
@@ -53,12 +56,35 @@ CHUNKS = (
 INDEX = VectorIndex(CHUNKS, np.array([[1.0, 0.0], [0.6, 0.8]], dtype=np.float32))
 
 
-def document(reply: str) -> ChatDocument:
-    return ChatDocument(ENTRY, CFG, fake_resources(INDEX, FakeLLM(reply), CFG.language_gate), BOOK)
+LIMITS = LimitsConfig(
+    _env_file=None,
+    daily_budget_usd=0.001,
+    total_budget_usd=1.0,
+    visitor_questions_per_day=5,
+    visitor_questions_per_minute=5,
+    max_question_chars=100,
+)
+IP = "203.0.113.7"
 
 
-def test_respond_adds_the_turn_with_each_cited_chunk_and_its_panel() -> None:
-    history, labels, panels = respond(QUESTION, [], document("Eight weeks [1]."))
+def document(reply: str, llm: FakeLLM | None = None) -> ChatDocument:
+    resources = fake_resources(INDEX, llm or FakeLLM(reply), CFG.language_gate)
+    return ChatDocument(ENTRY, CFG, resources, BOOK)
+
+
+@pytest.fixture
+def ledger(tmp_path: Path) -> UsageLedger:
+    return UsageLedger(tmp_path / "ledger.json", LIMITS)
+
+
+def ask(
+    question: str, doc: ChatDocument, ledger: UsageLedger
+) -> tuple[History, list[str], dict[str, str]]:
+    return respond(question, [], doc, ledger, IP)
+
+
+def test_respond_adds_the_turn_with_each_cited_chunk_and_its_panel(ledger: UsageLedger) -> None:
+    history, labels, panels = ask(QUESTION, document("Eight weeks [1]."), ledger)
 
     assert [m["role"] for m in history] == ["user", "assistant", "assistant"]
     assert "$0.0004 (paid)" in history[1]["content"]  # the cost under the answer
@@ -68,12 +94,33 @@ def test_respond_adds_the_turn_with_each_cited_chunk_and_its_panel() -> None:
     assert f"<mark>{CHUNKS[0].text}</mark>" in panels[labels[0]]
 
 
-def test_respond_ignores_an_empty_question() -> None:
-    assert respond("   ", [], document("never used")) == ([], [], {})
+def test_respond_ignores_an_empty_question(ledger: UsageLedger) -> None:
+    assert ask("   ", document("never used"), ledger) == ([], [], {})
 
 
-def test_a_chunk_across_two_sections_opens_once_per_section_in_the_panel() -> None:
-    history, labels, panels = respond(QUESTION, [], document("Then build [2]."))
+def test_the_cost_of_each_answer_goes_to_the_ledger(ledger: UsageLedger) -> None:
+    ask(QUESTION, document("Eight weeks [1]."), ledger)
+
+    assert ledger.spend.total_usd == pytest.approx(0.0004)
+
+
+def test_a_question_over_a_limit_gets_the_reason_and_no_llm_call(ledger: UsageLedger) -> None:
+    llm = FakeLLM("Eight weeks [1].", cost_usd=0.002)  # more than the daily budget
+    ask(QUESTION, document("", llm), ledger)
+
+    history, labels, panels = ask(QUESTION, document("", llm), ledger)
+
+    assert len(llm.requests) == 1
+    assert [m["role"] for m in history] == ["user", "assistant"]
+    assert history[0]["content"] == QUESTION
+    assert "budget for this demo is used up" in history[1]["content"]
+    assert (labels, panels) == ([], {})
+
+
+def test_a_chunk_across_two_sections_opens_once_per_section_in_the_panel(
+    ledger: UsageLedger,
+) -> None:
+    history, labels, panels = ask(QUESTION, document("Then build [2]."), ledger)
 
     assert len(history) == 3
     assert labels == ["[2] Training periods > Base", "[2] Training periods > Build"]
@@ -95,8 +142,14 @@ def test_header_links_the_book_online() -> None:
     assert "[Read the book online](https://example.org/book)" in header(ENTRY)
 
 
-def test_build_app_lays_out_the_page() -> None:
-    assert isinstance(build_app([document("unused")]), gr.Blocks)
+def test_build_app_lays_out_the_page(ledger: UsageLedger) -> None:
+    assert isinstance(build_app([document("unused")], ledger), gr.Blocks)
+
+
+def test_no_event_of_the_page_is_open_to_api_clients(ledger: UsageLedger) -> None:
+    app = build_app([document("unused")], ledger)
+
+    assert {dep.api_visibility for dep in app.fns.values()} == {"private"}
 
 
 def test_suggested_questions_become_chat_examples() -> None:
@@ -106,8 +159,8 @@ def test_suggested_questions_become_chat_examples() -> None:
     ]
 
 
-def test_the_empty_chat_shows_the_suggested_questions() -> None:
-    app = build_app([document("unused")])
+def test_the_empty_chat_shows_the_suggested_questions(ledger: UsageLedger) -> None:
+    app = build_app([document("unused")], ledger)
     chats = [b for b in app.blocks.values() if isinstance(b, gr.Chatbot)]
 
     assert [chat.examples for chat in chats] == [suggestions(ENTRY)]

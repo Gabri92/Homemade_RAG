@@ -4,6 +4,7 @@ Settings hold secrets and machine-specific values. An experiment config holds ev
 that can change between experiments: nothing of the kind is hard-coded elsewhere.
 """
 
+from datetime import date
 from pathlib import Path
 from typing import Literal, Self
 
@@ -25,6 +26,42 @@ class Settings(BaseSettings):
 def load_settings() -> Settings:
     """Load settings, failing fast with a clear error if a required value is missing."""
     return Settings()
+
+
+class LimitsConfig(BaseSettings):
+    """Cost and abuse limits of the web chat (ADR 0013). Read from `HOMERAG_*` environment
+    variables (`.env` locally, the host's secret store online), like the API key: the real
+    values are not in the repository. Every value is required, so the chat never starts
+    without limits."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="HOMERAG_", env_file=".env", env_file_encoding="utf-8", extra="ignore",
+        frozen=True,
+    )  # fmt: skip
+
+    # Global spend in USD: per UTC day, and in total (never reset: the demo's lifetime budget).
+    daily_budget_usd: float = Field(gt=0)
+    total_budget_usd: float = Field(gt=0)
+    # Last day (UTC) the demo answers; empty means no end date.
+    ends_on: date | None = None
+    # Per visitor: questions per UTC day and per minute, and the longest question accepted.
+    visitor_questions_per_day: int = Field(gt=0)
+    visitor_questions_per_minute: int = Field(gt=0)
+    max_question_chars: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _total_covers_a_day(self) -> Self:
+        if self.total_budget_usd < self.daily_budget_usd:
+            raise ValueError("total_budget_usd must be at least daily_budget_usd")
+        return self
+
+
+def load_limits() -> LimitsConfig:
+    """Read the chat's limits, naming every missing or invalid variable."""
+    try:
+        return LimitsConfig()  # every value comes from the environment
+    except ValidationError as error:
+        raise ValueError(f"invalid or missing HOMERAG_* limit variables\n{error}") from error
 
 
 class _Section(BaseModel):

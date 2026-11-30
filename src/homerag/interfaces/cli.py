@@ -7,7 +7,7 @@ from typing import Annotated
 
 import typer
 
-from homerag.config import load_documents, load_experiment, load_settings
+from homerag.config import load_documents, load_experiment, load_limits, load_settings
 from homerag.eval.dataset import check_references, load_golden
 from homerag.eval.report import compare_runs, format_cost, format_gate, format_metrics, load_run
 from homerag.eval.run import RUNS_ROOT, run_experiment
@@ -23,6 +23,7 @@ from homerag.ingest import (
     load_epub,
     save_book,
 )
+from homerag.limits import UsageLedger
 from homerag.qa import answer, format_answer, load_resources
 from homerag.retrieval import format_results, search
 
@@ -36,6 +37,7 @@ PROCESSED = Path("data/processed")
 GOLDEN = Path("eval/datasets/golden.jsonl")
 BASELINE = Path("configs/experiments/baseline.yaml")
 DOCUMENTS = Path("configs/documents.yaml")
+LEDGER = Path("data/usage/ledger.json")
 
 
 @app.callback()
@@ -164,18 +166,25 @@ def chat(
         Path, typer.Option(exists=True, dir_okay=False, help="Documents to offer (YAML).")
     ] = DOCUMENTS,
     port: Annotated[int, typer.Option(help="Port on this machine.")] = 7860,
+    ledger: Annotated[
+        Path, typer.Option(dir_okay=False, help="The demo's spend (JSON), kept across restarts.")
+    ] = LEDGER,
 ) -> None:
-    """Open the web chat on this machine: http://127.0.0.1:<port> (calls the Claude API)."""
+    """Open the web chat on this machine: http://127.0.0.1:<port> (calls the Claude API).
+
+    Its cost and abuse limits come from the HOMERAG_* variables (ADR 0013): it does not
+    start without them."""
     # Imported here: gradio takes seconds to import, and only this command needs it.
     from homerag.interfaces.chat import launch, open_documents  # noqa: PLC0415
 
     try:
+        usage = UsageLedger(ledger, load_limits())
         opened = open_documents(load_documents(documents), load_settings())
-    except (ValueError, OSError) as error:  # bad list or config, missing index or API key
+    except (ValueError, OSError) as error:  # missing limits, bad list or config, index, key
         typer.echo(f"ERROR {error}")
         raise typer.Exit(code=1) from error
     typer.echo(f"Chat on http://127.0.0.1:{port} (Ctrl+C to stop)")
-    launch(opened, port)
+    launch(opened, usage, port)
 
 
 @eval_app.command("check")

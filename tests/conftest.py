@@ -100,6 +100,34 @@ def fake_resources(index: VectorIndex, llm: FakeLLM, gate: LanguageGateConfig) -
     return Resources(index, embed_on_first_axis, build_detector(gate), llm)
 
 
+# --- the chat's limits, as the environment gives them (made-up values) -------------------
+
+LIMIT_VARIABLES = {
+    "HOMERAG_DAILY_BUDGET_USD": "1.5",
+    "HOMERAG_TOTAL_BUDGET_USD": "4",
+    "HOMERAG_ENDS_ON": "2027-01-31",
+    "HOMERAG_VISITOR_QUESTIONS_PER_DAY": "7",
+    "HOMERAG_VISITOR_QUESTIONS_PER_MINUTE": "2",
+    "HOMERAG_MAX_QUESTION_CHARS": "300",
+}
+
+
+@pytest.fixture
+def limits_env(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+    """Every limit variable set, to valid made-up values; a test may change one after."""
+    for name, value in LIMIT_VARIABLES.items():
+        monkeypatch.setenv(name, value)
+    return LIMIT_VARIABLES
+
+
+@pytest.fixture
+def no_limits_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """No limit variable, and no `.env` to read them from (the test runs in `tmp_path`)."""
+    monkeypatch.chdir(tmp_path)
+    for name in LIMIT_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+
+
 # --- a synthetic golden set for the eval tests ------------------------------------------
 
 
