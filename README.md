@@ -75,6 +75,19 @@ uv run homerag ask "How long is the base period?"      # answer with citations (
 
 The web chat (`uv run homerag chat`, http://127.0.0.1:7860) runs on the openly licensed document of the demo: build its index first with `uv run homerag index --config configs/experiments/exercise-science-baseline.yaml` (download and ingestion in `eval/datasets/exercise-science.md`). Every citation opens next to the answer, and a source panel shows the whole cited section with the passage the model read highlighted.
 
+The chat is built to be shared, so every question it answers is paid by whoever runs it. It does not start without its cost and abuse limits (ADR 0013), set in `.env` next to the key; `.env.example` lists them. On your own machine, generous values are fine.
+
+| Variable | What it limits |
+|---|---|
+| `HOMERAG_DAILY_BUDGET_USD` | What all questions may cost in one UTC day; then the chat answers again the next day |
+| `HOMERAG_TOTAL_BUDGET_USD` | What all questions may cost in total; then the demo ends |
+| `HOMERAG_ENDS_ON` | Optional: the last day (UTC, `YYYY-MM-DD`) the demo answers |
+| `HOMERAG_VISITOR_QUESTIONS_PER_DAY` | Questions one visitor (one IP address) may ask per UTC day |
+| `HOMERAG_MAX_QUESTION_CHARS` | The longest question accepted: a long question costs more input tokens |
+| `HOMERAG_TRUSTED_PROXIES` | Optional, default 0: only on a host behind a proxy, how many proxies add the visitor's address to `X-Forwarded-For` |
+
+The two budgets are checked against the **spend ledger**, `data/usage/ledger.json`: the chat adds the cost of every answer to it (zero for an answer from the cache), per day and in total. It holds no question and no IP address. Because it is a file, the total survives a restart; at start the chat prints the total so far. Deleting the file starts both budgets from zero. To keep it elsewhere, for example on a host's persistent disk, set the `HOMERAG_LEDGER` environment variable (read from the environment only, not from `.env`) or pass `--ledger`. A spending limit on the API key in the Anthropic console stays the safety net the code cannot replace.
+
 `.env` is gitignored and refused by a pre-commit hook: the key never reaches the repository.
 
 To evaluate, write your golden set (format in [`docs/architecture.md`](docs/architecture.md) §7.1, example in `eval/datasets/example.jsonl`), then:

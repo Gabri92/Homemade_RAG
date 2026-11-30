@@ -51,9 +51,9 @@ Answers are cached in `data/cache/llm/` (one JSON per request): asking the same 
 | `uv run homerag chat --documents <file>.yaml` | Same, with another list of documents (title, author, license, URL, experiment config) |
 | `uv run homerag chat --ledger <file>.json` | Same, keeping the demo's spend in another file (default `data/usage/ledger.json`; or the `HOMERAG_LEDGER` environment variable, read from the environment only, not from `.env`). On a host it must be on a persistent disk. At start the chat prints the total spent so far: back at zero after a restart means the file was lost |
 
-The first start loads bge-m3 and each index (about 20 s). Each question is answered on its own: follow-ups are not rewritten yet.
+The page opens at once; bge-m3 loads in the background (about 20 s with a GPU), and only a question asked before it is ready waits for it. Each question is answered on its own: follow-ups are not rewritten yet.
 
-The chat does not start without its cost and abuse limits (ADR 0013), set in `.env`: `HOMERAG_DAILY_BUDGET_USD`, `HOMERAG_TOTAL_BUDGET_USD`, `HOMERAG_ENDS_ON` (optional date), `HOMERAG_VISITOR_QUESTIONS_PER_DAY`, `HOMERAG_MAX_QUESTION_CHARS`, and `HOMERAG_TRUSTED_PROXIES` (optional, default 0: how many proxies in front of the chat append to X-Forwarded-For; 1 or more only on a host). The spend so far, per day and in total, is in `data/usage/ledger.json`. Deleting it starts the total budget again.
+The chat does not start without its cost and abuse limits (ADR 0013), set in `.env`: `HOMERAG_DAILY_BUDGET_USD`, `HOMERAG_TOTAL_BUDGET_USD`, `HOMERAG_ENDS_ON` (optional date), `HOMERAG_VISITOR_QUESTIONS_PER_DAY`, `HOMERAG_MAX_QUESTION_CHARS`, and `HOMERAG_TRUSTED_PROXIES` (optional, default 0: how many proxies in front of the chat append to X-Forwarded-For; 1 or more only on a host). The spend so far, per day and in total, is in the spend ledger `data/usage/ledger.json` (no question, no IP address). Deleting it starts both budgets from zero. What each variable limits: the README, "Quick start".
 
 ## Golden set
 
