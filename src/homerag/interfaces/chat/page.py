@@ -167,10 +167,11 @@ def build_app(documents: Sequence[ChatDocument], ledger: UsageLedger) -> gr.Bloc
     return app
 
 
-def launch(documents: Sequence[ChatDocument], ledger: UsageLedger, port: int) -> None:
-    """Serve the chat on this machine only (no public link), until Ctrl+C."""
+def launch(documents: Sequence[ChatDocument], ledger: UsageLedger, host: str, port: int) -> None:
+    """Serve the chat on `host` (127.0.0.1: this machine only; 0.0.0.0 on a host, behind its
+    proxy), with no public link of Gradio's own, until Ctrl+C."""
     build_app(documents, ledger).launch(
-        server_name="127.0.0.1",
+        server_name=host,
         server_port=port,
         share=False,
         inbrowser=False,

@@ -55,3 +55,9 @@ Platforms compared. Prices are from the providers' pages and third-party summari
 
 ## Updates
 - *2026-11-30:* the list of deployed files and its check are built: `homerag deploy-files` (`demo/deploy.py`, ADR 0015). The list is explicit: the code (`src/homerag/`, `pyproject.toml`, `uv.lock`), `configs/documents.yaml` and each listed document's experiment config, `book.json` and index, taken from the document list rather than written by hand, since the index folder's name changes with the config. The check refuses an ePub or PDF, anything under `data/cache/`, a `.env` file, the reference book's `book.json` and index (from `configs/experiments/baseline.yaml`) even when the document list names them, any other file under `data/`, and any path outside the project. It runs on the whole list before a file is copied, into an empty folder, with an `ATTRIBUTION.md` for the documents (ADR 0010).
+- *2026-11-30:* the Space's own files are in `space/`, copied to its root by `homerag deploy-files`:
+  - `README.md`: the settings in its front-matter (`sdk: gradio`, the locked Gradio version, Python 3.12) and the public page. `preload_from_hub` downloads only the bge-m3 files that sentence-transformers reads, plus `model.safetensors` from the model's conversion pull request, which transformers prefers to `pytorch_model.bin`.
+  - `app.py`: `homerag chat --host 0.0.0.0`. The chat listens on every address only there; locally it stays on 127.0.0.1. The project is not pip-installed: the Space installs `requirements.txt` on its own, so `app.py` puts `src/` on the import path.
+  - `requirements.txt`: `uv export` of `uv.lock`, so the Space runs the locked versions, with torch's CPU build. A test fails when it no longer matches the lock.
+
+  The deploy steps (create the Space, secrets, upload, logs, cold start) are in `docs/hosting.md`.

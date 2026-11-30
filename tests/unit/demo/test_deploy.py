@@ -1,5 +1,6 @@
 """The hosted demo's files, on a synthetic project: what goes, what is refused, what is copied."""
 
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -74,6 +75,8 @@ def test_prepare_space_copies_only_the_listed_files(space_project: Path, tmp_pat
     assert {p.parent.parent for p in copied if p.name == "vectors.npy"} == {
         Path("data/index/curated")
     }
+    assert {Path("README.md"), Path("app.py")} <= copied  # the Space's own files, at its root
+    assert not any(p.is_relative_to("space") for p in copied)
     assert not any("__pycache__" in p.parts for p in copied)
     assert {p for p in copied if p.is_relative_to("data")} == {
         p for p in files if p.is_relative_to("data")
@@ -118,3 +121,20 @@ def test_prepare_space_needs_the_documents_index(space_project: Path, tmp_path: 
 
     with pytest.raises(ValueError, match="run `homerag index` first"):
         prepare(space_project, tmp_path / "space")
+
+
+def test_space_requirements_pin_the_locked_versions() -> None:
+    """space/requirements.txt is `uv export` of uv.lock: regenerate it when the lock changes
+    (the command is at the top of the file)."""
+    locked: dict[str, set[str]] = {}  # torch is locked once per platform
+    for package in tomllib.loads(Path("uv.lock").read_text(encoding="utf-8"))["package"]:
+        locked.setdefault(package["name"], set()).add(package["version"])
+    pinned = [
+        line.split(";")[0].strip().split("==")
+        for line in Path("space/requirements.txt").read_text(encoding="utf-8").splitlines()
+        if "==" in line and not line.startswith(("#", " "))
+    ]
+
+    assert pinned
+    stale = {name: version for name, version in pinned if version not in locked.get(name, set())}
+    assert stale == {}, "run the uv export command at the top of space/requirements.txt"

@@ -47,7 +47,7 @@ An evaluation harness sends the golden questions through the query pipeline and 
 | 2 | Golden dataset format and validation | ✅ v0.3.0 |
 | 3a | Naive RAG baseline: retrieval + its metrics | ✅ v0.4.0 |
 | 3b | Naive RAG baseline: generation + judge | ✅ v0.5.0 |
-| 4a | Public demo: web chat over curated documents | in progress: local web chat done |
+| 4a | Public demo: web chat over curated documents | in progress: local web chat done, hosting ready to deploy ([`docs/hosting.md`](docs/hosting.md)) |
 | 4b | Document upload in the demo (planned along the way) | planned |
 | 5–8 | Retrieval and generation experiments, external baselines, UI improvements (optional) | planned |
 

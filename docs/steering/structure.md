@@ -53,6 +53,8 @@ eval/datasets/         # golden.jsonl (hand-written, gitignored: kept local, ADR
                        # + one set per curated document of the demo, committed (open license): exercise-science*.jsonl + .md (method)
 eval/runs/             # run outputs (gitignored)
 data/                  # raw/, processed/, index/, cache/ (gitignored)
+space/                 # the Hugging Face Space's own files, copied to its root: README.md (settings in the front-matter),
+                       #   app.py (entry point), requirements.txt (`uv export` of uv.lock, checked by a test)
 build/space/           # the hosted demo's files, from `homerag deploy-files` (gitignored)
 notes/                 # personal notes: prompting, building in public (gitignored)
 tests/                 # one kind of test = one folder (see conventions.md, "Tests")
@@ -123,5 +125,5 @@ To be introduced at the start of chunking, not before (YAGNI). They are for **ex
 | A new command | `interfaces/cli.py` |
 | A new way to reach the pipeline (web page, hosted demo, API) | a module in `interfaces/` |
 | Code the public demo needs that is not a pipeline step (limits, deployment, usage metrics) | a module in `demo/` |
-| A file the hosted demo needs | `CODE` in `demo/deploy.py` (data under `data/` comes from `configs/documents.yaml`) |
+| A file the hosted demo needs | `space/` if it belongs to the Space's root, otherwise `CODE` in `demo/deploy.py` (data under `data/` comes from `configs/documents.yaml`) |
 | A new data type | `models.py` |
