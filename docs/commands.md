@@ -53,7 +53,7 @@ Answers are cached in `data/cache/llm/` (one JSON per request): asking the same 
 
 The first start loads bge-m3 and each index (about 20 s). Each question is answered on its own: follow-ups are not rewritten yet.
 
-The chat does not start without its cost and abuse limits (ADR 0013), set in `.env`: `HOMERAG_DAILY_BUDGET_USD`, `HOMERAG_TOTAL_BUDGET_USD`, `HOMERAG_ENDS_ON` (optional date), `HOMERAG_VISITOR_QUESTIONS_PER_DAY`, `HOMERAG_VISITOR_QUESTIONS_PER_MINUTE`, `HOMERAG_MAX_QUESTION_CHARS`. The spend so far, per day and in total, is in `data/usage/ledger.json`. Deleting it starts the total budget again.
+The chat does not start without its cost and abuse limits (ADR 0013), set in `.env`: `HOMERAG_DAILY_BUDGET_USD`, `HOMERAG_TOTAL_BUDGET_USD`, `HOMERAG_ENDS_ON` (optional date), `HOMERAG_VISITOR_QUESTIONS_PER_DAY`, `HOMERAG_VISITOR_QUESTIONS_PER_MINUTE`, `HOMERAG_MAX_QUESTION_CHARS`, and `HOMERAG_TRUSTED_PROXIES` (optional, default 0: how many proxies in front of the chat append to X-Forwarded-For; 1 or more only on a host). The spend so far, per day and in total, is in `data/usage/ledger.json`. Deleting it starts the total budget again.
 
 ## Golden set
 

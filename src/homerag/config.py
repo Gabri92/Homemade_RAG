@@ -31,7 +31,7 @@ def load_settings() -> Settings:
 class LimitsConfig(BaseSettings):
     """Cost and abuse limits of the web chat (ADR 0013). Read from `HOMERAG_*` environment
     variables (`.env` locally, the host's secret store online), like the API key: the real
-    values are not in the repository. Every value is required, so the chat never starts
+    values are not in the repository. Every limit is required, so the chat never starts
     without limits."""
 
     model_config = SettingsConfigDict(
@@ -48,6 +48,10 @@ class LimitsConfig(BaseSettings):
     visitor_questions_per_day: int = Field(gt=0)
     visitor_questions_per_minute: int = Field(gt=0)
     max_question_chars: int = Field(gt=0)
+    # Proxies in front of the chat that add the address they received a request from to
+    # X-Forwarded-For (a hosted demo; ADR 0014). 0, the default: the header is ignored and the
+    # visitor is the connection's address, so nobody can pick their own by sending the header.
+    trusted_proxies: int = Field(default=0, ge=0)
 
     @model_validator(mode="after")
     def _total_covers_a_day(self) -> Self:

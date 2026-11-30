@@ -7,7 +7,15 @@ from pathlib import Path
 import pytest
 
 from homerag.config import LimitsConfig
-from homerag.limits import Spend, UsageLedger, check, read_spend, reopens, visitor_key
+from homerag.limits import (
+    Spend,
+    UsageLedger,
+    check,
+    read_spend,
+    reopens,
+    visitor_address,
+    visitor_key,
+)
 
 CFG = LimitsConfig(
     _env_file=None,
@@ -145,3 +153,24 @@ def test_a_ledger_with_another_schema_is_not_read(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="schema 0"):
         read_spend(path)
+
+
+@pytest.mark.parametrize(
+    ("forwarded_for", "trusted_proxies", "expected"),
+    [
+        ("198.51.100.4", 0, IP),  # no proxy trusted: the header is ignored
+        (None, 1, IP),  # no header: the connection did not come through the proxy
+        ("198.51.100.4", 1, "198.51.100.4"),
+        ("10.0.0.9, 198.51.100.4", 1, "198.51.100.4"),  # a made-up entry on the left
+        (" 198.51.100.4 , 10.1.1.1 ", 2, "198.51.100.4"),  # two proxies
+        ("198.51.100.4", 2, IP),  # fewer entries than proxies
+    ],
+)
+def test_the_visitor_address_trusts_only_the_proxies_entries(
+    forwarded_for: str | None, trusted_proxies: int, expected: str
+) -> None:
+    assert visitor_address(IP, forwarded_for, trusted_proxies) == expected
+
+
+def test_a_request_with_no_address_is_one_unknown_visitor() -> None:
+    assert visitor_address(None, None, 0) == "unknown"
