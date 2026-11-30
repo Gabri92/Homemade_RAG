@@ -5,7 +5,8 @@ whether it may, and afterwards tells it what the answer cost. The ledger keeps:
 - the global spend per UTC day and in total, in a JSON file, so a restart does not reset the
   total budget (the demo's lifetime spend);
 - per visitor, only the times of today's questions, in memory. A visitor is a hash of the IP
-  with a salt that changes every day and is never written anywhere: no IP is stored.
+  with a salt that changes every day and is never written anywhere: no IP is stored. Behind
+  a proxy the IP comes from its X-Forwarded-For header (`visitor_address`).
 
 The usage metrics (roadmap Phase 4a, step 5) extend the same file and the same visitor key.
 Messages to visitors never quote a limit or an amount.
@@ -97,6 +98,20 @@ def reopens(now: datetime) -> str:
 def visitor_key(ip: str, salt: str) -> str:
     """A visitor's identity for one day: the IP hashed with that day's salt."""
     return hashlib.sha256(f"{salt}:{ip}".encode()).hexdigest()[:16]
+
+
+def visitor_address(peer: str | None, forwarded_for: str | None, trusted_proxies: int) -> str:
+    """The visitor's address: the connection's, or, behind `trusted_proxies` proxies, the one
+    the farthest of them received the request from.
+
+    Each proxy appends to X-Forwarded-For the address it received the request from, so only
+    the last `trusted_proxies` entries were written by them: whatever stands to their left was
+    sent by the visitor and may be made up. Fewer entries than proxies means the request did
+    not come through them all, so the connection's address is used."""
+    entries = [e.strip() for e in (forwarded_for or "").split(",") if e.strip()]
+    if trusted_proxies == 0 or len(entries) < trusted_proxies:
+        return peer or "unknown"
+    return entries[-trusted_proxies]
 
 
 class UsageLedger:

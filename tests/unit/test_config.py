@@ -31,6 +31,16 @@ def test_reads_the_chat_limits_from_the_environment(limits_env: dict[str, str]) 
     assert limits.visitor_questions_per_day == 7
 
 
+def test_proxies_are_trusted_only_when_told(
+    limits_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert LimitsConfig(_env_file=None).trusted_proxies == 0  # type: ignore[call-arg]
+
+    monkeypatch.setenv("HOMERAG_TRUSTED_PROXIES", "-1")
+    with pytest.raises(ValueError, match="trusted_proxies"):
+        LimitsConfig(_env_file=None)  # type: ignore[call-arg]
+
+
 def test_a_total_budget_below_one_day_is_rejected(
     limits_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:

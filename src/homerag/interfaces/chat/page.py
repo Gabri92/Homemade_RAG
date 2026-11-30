@@ -4,6 +4,7 @@ It reads the page, calls `answers.respond` and lays out what comes back. The onl
 of the project that imports gradio.
 """
 
+import logging
 from collections.abc import Sequence
 from typing import Any
 
@@ -13,7 +14,13 @@ from gradio.components.chatbot import ExampleMessage
 from homerag.config import DocumentEntry
 from homerag.interfaces.chat.answers import EMPTY_PANEL, History, header, pick_source, respond
 from homerag.interfaces.chat.documents import ChatDocument
-from homerag.limits import UsageLedger
+from homerag.limits import UsageLedger, visitor_address
+
+logger = logging.getLogger(__name__)
+
+# How many different X-Forwarded-For lengths are logged: enough to see the proxies in front of
+# a host, too few for a visitor sending made-up headers to fill the log.
+LOGGED_HOPS = 5
 
 # Shown while the first question waits for the models (after a restart or the host's sleep).
 WARMING_UP = "The demo is starting up: this first answer takes a little longer."
@@ -114,11 +121,22 @@ def build_app(documents: Sequence[ChatDocument], ledger: UsageLedger) -> gr.Bloc
                 panel = gr.HTML(EMPTY_PANEL, elem_id="panel")
         panels = gr.State({})
 
+        hops_seen: set[int] = set()
+
+        def visitor(request: gr.Request) -> str:
+            forwarded = request.headers.get("x-forwarded-for")
+            hops = forwarded.count(",") + 1 if forwarded else 0
+            if hops not in hops_seen and len(hops_seen) < LOGGED_HOPS:
+                hops_seen.add(hops)  # the count only, never an address: to set trusted_proxies
+                logger.info("A question came with %d X-Forwarded-For entries", hops)
+            peer = request.client.host if request.client else None
+            return visitor_address(peer, forwarded, ledger.cfg.trusted_proxies)
+
         # Handlers return one Gradio update per output: values or components, hence Any.
         def ask(
             question: str, history: History, title: str, request: gr.Request
         ) -> tuple[Any, ...]:
-            ip = request.client.host if request.client else "unknown"
+            ip = visitor(request)
             document = by_title[title]
             if not document.ready():
                 gr.Info(WARMING_UP)
