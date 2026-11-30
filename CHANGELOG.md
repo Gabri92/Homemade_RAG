@@ -20,6 +20,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - ADR 0014: the public demo will be hosted on Hugging Face Spaces, free CPU tier. The ADR covers the CPU latency measured for bge-m3, the platforms compared, why there is no persistent disk at first (the console's spending limit is the total cap), and what is still to build.
 
 ### Fixed
+- The web chat's layout between 721 and 767 px wide (a narrow window, or a zoomed page): Gradio already stacks the two columns there, so the chat now fills the window and the sources go under it, as on a phone, instead of both sharing one window's height and the chat disappearing.
 - The web chat's question box no longer disappears in a short or narrow window: the chat's box keeps room for it under the chat, and the page scrolls instead.
 - The Hugging Face Space builds on ZeroGPU, now the only free hardware for Gradio Spaces (ADR 0014, update). `space/requirements.txt` no longer names torch, since ZeroGPU's image brings torch 2.13.0 and refuses other builds; the lock pins torch 2.13.0 on Linux so CI tests the same version, and caps pydantic at 2.12.5 for gradio's `mcp` extra, which the Space installs. `space/app.py` declares a `@spaces.GPU` function that is never called, because ZeroGPU stops an app without one; the chat stays on the CPU.
 
