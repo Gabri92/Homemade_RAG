@@ -38,7 +38,7 @@ The check refuses, before copying anything: an ePub or PDF, anything under `data
 huggingface.co → New → Space:
 - **Owner and name:** for example `<your-user>/homerag-demo`. The URL becomes `https://huggingface.co/spaces/<your-user>/homerag-demo`.
 - **SDK:** Gradio, blank template.
-- **Hardware:** ZeroGPU (free). CPU basic is no longer free for Gradio Spaces: it needs a PRO account. The app never asks for the GPU (it has no `@spaces.GPU` function), so visitors' GPU quota is not spent: bge-m3 runs on the CPU and answers come from the API.
+- **Hardware:** ZeroGPU (free). CPU basic is no longer free for Gradio Spaces: it needs a PRO account. The app never asks for the GPU: `app.py` declares one `@spaces.GPU` function only because ZeroGPU refuses to start an app without one, and never calls it. So visitors' GPU quota is not spent: bge-m3 runs on the CPU and answers come from the API.
 - **Visibility:** private until the first check below is done, then public.
 
 The Space starts with a placeholder README. The upload in step 3 replaces it.
@@ -108,7 +108,8 @@ The first shows the build, the second the running app (`-f` follows it). `hf spa
 **Container**, at start:
 - `Ledger data/usage/ledger.json: no spend yet, the total budget starts from zero`;
 - `Chat on http://0.0.0.0:7860`;
-- `Models for Introduction to Exercise Science for Fitness Professionals ready in N s`. **Write down N:** it is the models' part of a cold start. With the model preloaded it should be a few seconds (2–3 s were measured on a CPU, ADR 0014). If it takes minutes, or the log shows bge-m3 files being downloaded, the preload missed a file: tell Claude which file.
+- `device auto: CUDA is not usable, falling back to cpu` and `embedder BAAI/bge-m3 on cpu`: expected on ZeroGPU, the GPU is never asked for. Lines `Exception ignored in: <function BaseEventLoop.__del__ ...> ValueError: Invalid file descriptor: -1` come from ZeroGPU's start and are harmless. A stop with `No @spaces.GPU function detected during startup` means `app.py` lost its placeholder function;
+- `Models for Introduction to Exercise Science for Fitness Professionals ready in N s`. **Write down N:** it is the models' part of a cold start. With the model preloaded it should be a few seconds (2–3 s were measured on a CPU, 9.6 s at the first start on ZeroGPU, ADR 0014). If it takes minutes, or the log shows bge-m3 files being downloaded, the preload missed a file: tell Claude which file.
 
 **After your first question** from a normal browser:
 - `A question came with K X-Forwarded-For entries`. K is the number of proxies in front of the chat. `HOMERAG_TRUSTED_PROXIES` must equal K: with 1 and K = 1 nothing changes. If K is different, set the secret to K (the Space restarts).
