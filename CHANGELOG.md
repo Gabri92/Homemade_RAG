@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-30
+
+Phase 4a: the public demo. A web chat over an openly licensed exercise-science textbook, with cited sources, cost and abuse limits, hosted on Hugging Face Spaces.
+
 ### Added
 - The Hugging Face Space's own files (ADR 0014), in `space/`, copied to the Space's root by `homerag deploy-files`. `README.md` holds the Space's settings (`sdk: gradio`, bge-m3 preloaded when the Space is built) and its public page (attribution, limits, privacy). `app.py` starts the chat on `0.0.0.0`. `requirements.txt` is exported from `uv.lock`, with torch's CPU build, and a test checks that it matches the lock. `homerag chat --host` (default 127.0.0.1) sets the address the chat listens on. Step-by-step deploy guide: `docs/hosting.md`.
 - `homerag deploy-files` (ADR 0014, `demo/deploy.py`): the hosted demo's files, checked and copied into an empty folder (`build/space/` by default) to upload to the Space. Only the code, the configs and each curated document's `book.json` and index go, with an `ATTRIBUTION.md` (ADR 0010). An ePub or PDF, the on-disk caches, a `.env` file, the reference book's files, or any other file under `data/` stop the copy before it starts.
@@ -20,6 +24,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - ADR 0014: the public demo will be hosted on Hugging Face Spaces, free CPU tier. The ADR covers the CPU latency measured for bge-m3, the platforms compared, why there is no persistent disk at first (the console's spending limit is the total cap), and what is still to build.
 
 ### Fixed
+- Web chat on phones and in narrow or short windows: Gradio's columns no longer wrap their last item to the right, out of the window (the source panel on a phone, the document menu on a PC); the list of sources scrolls past 40% of the window, so the source panel always keeps room.
 - The web chat's layout between 721 and 767 px wide (a narrow window, or a zoomed page): Gradio already stacks the two columns there, so the chat now fills the window and the sources go under it, as on a phone, instead of both sharing one window's height and the chat disappearing.
 - The web chat's question box no longer disappears in a short or narrow window: the chat's box keeps room for it under the chat, and the page scrolls instead.
 - The Hugging Face Space builds on ZeroGPU, now the only free hardware for Gradio Spaces (ADR 0014, update). `space/requirements.txt` no longer names torch, since ZeroGPU's image brings torch 2.13.0 and refuses other builds; the lock pins torch 2.13.0 on Linux so CI tests the same version, and caps pydantic at 2.12.5 for gradio's `mcp` extra, which the Space installs. `space/app.py` declares a `@spaces.GPU` function that is never called, because ZeroGPU stops an app without one; the chat stays on the CPU.
