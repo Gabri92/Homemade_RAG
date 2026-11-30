@@ -168,7 +168,12 @@ def chat(
     ] = DOCUMENTS,
     port: Annotated[int, typer.Option(help="Port on this machine.")] = 7860,
     ledger: Annotated[
-        Path, typer.Option(dir_okay=False, help="The demo's spend (JSON), kept across restarts.")
+        Path,
+        typer.Option(
+            dir_okay=False,
+            envvar="HOMERAG_LEDGER",
+            help="The demo's spend (JSON), kept across restarts: on a host, a persistent disk.",
+        ),
     ] = LEDGER,
 ) -> None:
     """Open the web chat on this machine: http://127.0.0.1:<port> (calls the Claude API).
@@ -184,8 +189,17 @@ def chat(
     except (ValueError, OSError) as error:  # missing limits, bad list or config, index, key
         typer.echo(f"ERROR {error}")
         raise typer.Exit(code=1) from error
+    typer.echo(ledger_status(ledger, usage.spend.total_usd))
     typer.echo(f"Chat on http://127.0.0.1:{port} (Ctrl+C to stop)")
     launch(opened, usage, port)
+
+
+def ledger_status(path: Path, total_usd: float) -> str:
+    """Where the spend is kept and the total so far: a total back at zero after a restart
+    means the ledger is not on a persistent disk."""
+    if total_usd == 0:
+        return f"Ledger {path}: no spend yet, the total budget starts from zero"
+    return f"Ledger {path}: ${total_usd:.2f} spent in total so far"
 
 
 @eval_app.command("check")

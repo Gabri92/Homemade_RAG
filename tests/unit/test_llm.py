@@ -48,6 +48,21 @@ def test_cache_key_covers_the_whole_request(tmp_path: Path) -> None:
     assert not list(tmp_path.glob("*.tmp"))
 
 
+def test_a_cache_without_store_reads_but_never_writes(tmp_path: Path) -> None:
+    fake = FakeLLM(echo)
+    cached(fake, tmp_path)(REQUEST)  # an answer already on disk
+    read_only = cached(fake, tmp_path, store=False)
+    new = LLMRequest("claude-sonnet-5-5", "medium", 4096, "system rules", "question two")
+
+    old = read_only(REQUEST)
+    read_only(new)
+    read_only(new)
+
+    assert old.usage.cached
+    assert len(fake.requests) == 3  # the first request once, the new one each time
+    assert len(list(tmp_path.iterdir())) == 1
+
+
 def test_answer_prompt_v1_exists_and_asks_for_numbered_citations() -> None:
     assert "[2]" in load_prompt("answer_v1")
 

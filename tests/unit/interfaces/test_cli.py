@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from homerag.interfaces.cli import app
+from homerag.interfaces.cli import app, ledger_status
 from tests.conftest import MakeEpub
 
 runner = CliRunner()
@@ -209,6 +209,13 @@ def test_chat_does_not_start_without_its_limits(tmp_path: Path) -> None:
 
     assert result.exit_code == 1
     assert "HOMERAG_" in result.output
+
+
+def test_ledger_status_says_when_the_total_starts_from_zero(tmp_path: Path) -> None:
+    ledger = tmp_path / "ledger.json"
+
+    assert "starts from zero" in ledger_status(ledger, 0.0)
+    assert "$1.25 spent in total" in ledger_status(ledger, 1.25)
 
 
 def test_eval_compare_exits_1_on_a_folder_that_is_not_a_run(tmp_path: Path) -> None:

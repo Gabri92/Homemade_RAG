@@ -1,15 +1,18 @@
 """Local web chat over the pipeline (Gradio, ADR 0011). The only module that imports gradio.
 
 No logic here: a question goes to `qa.answer()`, its citations to `qa.passages()`, and this
-module only lays out what they return. Before answering, `limits.UsageLedger` says whether
-the demo's budget and the visitor's limits allow the question (ADR 0013). Each citation can
+module only lays out what they return. A visitor's own question is answered without being
+written to the on-disk LLM cache, so it is kept nowhere; the document's suggested questions
+are the author's text and stay cached, so asking one again costs nothing. Before answering,
+`limits.UsageLedger` says whether the demo's budget and the visitor's limits allow the
+question (ADR 0013). Each citation can
 be checked at two depths: in the chat, the cited chunk opens in place (what the model read);
 in the source panel, the whole section is shown with that chunk marked.
 """
 
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from html import escape
 from typing import Any
@@ -20,7 +23,7 @@ from gradio.components.chatbot import ExampleMessage
 from homerag.config import DocumentEntry, ExperimentConfig, Settings, load_experiment
 from homerag.ingest import load_book
 from homerag.limits import UsageLedger
-from homerag.llm import LLMUnavailableError
+from homerag.llm import LLMUnavailableError, anthropic_llm, cached
 from homerag.models import Answer, Book, Passage
 from homerag.qa import Resources, answer, format_citation, format_usage, load_resources, passages
 
@@ -97,12 +100,26 @@ SCROLL_TO_PANEL = f"""() => {{
 
 @dataclass(frozen=True, slots=True)
 class ChatDocument:
-    """A document ready to chat with: what the reader is told, and what answering needs."""
+    """A document ready to chat with: what the reader is told, and what answering needs.
+
+    `resources` answer the suggested questions and cache their answers; `visitor_resources`
+    answer every other question with the same index and models, and an LLM cache that is
+    read but never written."""
 
     entry: DocumentEntry
     cfg: ExperimentConfig
     resources: Resources
     book: Book
+    visitor_resources: Resources
+
+    def resources_for(self, question: str) -> Resources:
+        """The cached resources for a suggested question, the uncached ones for any other.
+
+        Decided on the text, not on how it was sent, so a crafted request cannot get a
+        visitor's question stored."""
+        if question in self.entry.suggested_questions:
+            return self.resources
+        return self.visitor_resources
 
 
 def open_documents(entries: Sequence[DocumentEntry], settings: Settings) -> list[ChatDocument]:
@@ -110,8 +127,12 @@ def open_documents(entries: Sequence[DocumentEntry], settings: Settings) -> list
     documents = []
     for entry in entries:
         cfg = load_experiment(entry.config)
+        resources = load_resources(cfg, settings)
+        not_stored = cached(anthropic_llm(settings.anthropic_api_key), store=False)
         documents.append(
-            ChatDocument(entry, cfg, load_resources(cfg, settings), load_book(cfg.document))
+            ChatDocument(
+                entry, cfg, resources, load_book(cfg.document), replace(resources, llm=not_stored)
+            )
         )
     return documents
 
@@ -137,7 +158,7 @@ def respond(
         ]
         return [*history, *refused], [], {}
     try:
-        result = answer(question, document.resources, document.cfg)
+        result = answer(question, document.resources_for(question), document.cfg)
     except LLMUnavailableError:
         logger.exception("no answer for a chat question")
         unavailable = [
