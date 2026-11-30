@@ -191,6 +191,7 @@ def chat(
         raise typer.Exit(code=1) from error
     typer.echo(ledger_status(ledger, usage.spend.total_usd))
     typer.echo(f"Chat on http://127.0.0.1:{port} (Ctrl+C to stop)")
+    typer.echo("The models load in the background: the first question waits for them")
     launch(opened, usage, port)
 
 

@@ -1,5 +1,8 @@
 """The chat's handlers and layout with a fake LLM: no browser, no server, no API call."""
 
+import logging
+import threading
+from concurrent.futures import Future
 from pathlib import Path
 
 import gradio as gr
@@ -15,6 +18,7 @@ from homerag.interfaces.chat import (
     History,
     build_app,
     header,
+    load_logged,
     respond,
     source_panel,
     suggestions,
@@ -22,6 +26,7 @@ from homerag.interfaces.chat import (
 from homerag.limits import UsageLedger
 from homerag.llm import Completion, LLMRequest, LLMUnavailableError
 from homerag.models import Block, Book, Chunk, Citation, Passage, Section, SectionRef
+from homerag.qa import Resources
 from tests.conftest import FakeLLM, fake_resources
 
 CFG = load_experiment(Path("configs/experiments/baseline.yaml"))
@@ -74,9 +79,14 @@ def document(
 ) -> ChatDocument:
     """A document whose suggested and free questions share one fake LLM, unless told apart."""
     llm = llm or FakeLLM(reply)
-    resources = fake_resources(INDEX, llm, CFG.language_gate)
-    visitor = fake_resources(INDEX, visitor_llm or llm, CFG.language_gate)
-    return ChatDocument(ENTRY, CFG, resources, BOOK, visitor)
+    return ChatDocument(ENTRY, CFG, BOOK, loaded(llm), visitor_llm or llm)
+
+
+def loaded(llm: FakeLLM) -> Future[Resources]:
+    """Resources whose loading has already finished."""
+    future: Future[Resources] = Future()
+    future.set_result(fake_resources(INDEX, llm, CFG.language_gate))
+    return future
 
 
 @pytest.fixture
@@ -193,3 +203,27 @@ def test_the_empty_chat_shows_the_suggested_questions(ledger: UsageLedger) -> No
     chats = [b for b in app.blocks.values() if isinstance(b, gr.Chatbot)]
 
     assert [chat.examples for chat in chats] == [suggestions(ENTRY)]
+
+
+def test_a_question_waits_for_the_models_still_loading(ledger: UsageLedger) -> None:
+    pending: Future[Resources] = Future()
+    doc = ChatDocument(ENTRY, CFG, BOOK, pending, FakeLLM("Eight weeks [1]."))
+    assert not doc.ready()
+    threading.Timer(0.05, lambda: pending.set_result(loaded(FakeLLM("x")).result())).start()
+
+    history, _, _ = ask("When does build start?", doc, ledger)
+
+    assert doc.ready()
+    assert "Eight weeks" in history[1]["content"]
+
+
+def test_a_failed_load_is_logged_before_anyone_asks(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO, logger="homerag")
+    broken = CFG.model_copy(
+        update={"embedding": CFG.embedding.model_copy(update={"strategy": "?"})}
+    )
+
+    with pytest.raises(KeyError):
+        load_logged("Broken Book", INDEX, broken, object())  # type: ignore[arg-type]
+
+    assert "Models for Broken Book failed to load" in caplog.text

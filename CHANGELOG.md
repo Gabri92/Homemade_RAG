@@ -17,6 +17,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - ADR 0014: the public demo will be hosted on Hugging Face Spaces, free CPU tier. The ADR covers the CPU latency measured for bge-m3, the platforms compared, why there is no persistent disk at first (the console's spending limit is the total cap), and what is still to build.
 
 ### Changed
+- The web chat opens at once: each document's index and book are opened at start, so a missing file still stops it, while the embedding model loads in the background (new `qa.load_models`). Only the first question waits for it, with a notice; the log says how long the load took, or why it failed.
 - Interfaces apart from the RAG core (ADR 0012): `cli.py` and `chat.py` move to `src/homerag/interfaces/`, and the `homerag` command points at `homerag.interfaces.cli:app`. `tests/unit/test_architecture.py` checks the structure rules on the imports: the core never imports the interfaces, each external library stays in its module, `models.py` imports no project module.
 - `embedding.py` split out of `index.py` (304 lines, two reasons to change): device, tokenizer, embedders and their cache in one module, the vector index in the other.
 - Tests: one `FakeLLM` and the fake resources in `tests/conftest.py` instead of four copies. Shorter functions (`run_experiment`, `anthropic_llm`, `build_app`), and a comment for every `Any`.
