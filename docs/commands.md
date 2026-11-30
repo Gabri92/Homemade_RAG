@@ -70,7 +70,7 @@ After changing dependencies (`uv.lock`), regenerate the Space's requirements; a 
 
 | Command | What it does |
 |---|---|
-| `uv export --no-dev --no-hashes --no-emit-project --emit-index-url --output-file space/requirements.txt` | The runtime dependencies pinned as in `uv.lock`, with torch's CPU build on Linux |
+| `uv export --no-dev --no-hashes --no-emit-project --no-emit-package torch --emit-index-url --output-file space/requirements.txt` | The Space's runtime dependencies pinned as in `uv.lock`, without torch (ZeroGPU's image brings it) |
 
 ## Golden set
 

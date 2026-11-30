@@ -13,7 +13,9 @@ dependencies = [
     "pydantic-settings>=2.16.3",
     "pyyaml>=6.0.3",
     "sentence-transformers>=6.3.0",
-    "torch>=2.14.1",
+    "torch>=2.14.1 ; sys_platform != 'linux'",
+    # The hosted demo runs on Hugging Face ZeroGPU, which accepts only some torch versions (ADR 0014).
+    "torch==2.13.0 ; sys_platform == 'linux'",
     "typer>=0.29.1",
 ]
 
@@ -28,6 +30,11 @@ dev = [
     "ruff>=0.17.5",
     "types-pyyaml>=6.0.12.20261122",
 ]
+
+# Hugging Face Spaces installs gradio[mcp,oauth] next to requirements.txt, and gradio's `mcp` extra
+# caps pydantic: the Space's build fails unless the lock agrees (ADR 0014).
+[tool.uv]
+constraint-dependencies = ["pydantic<=2.12.5"]
 
 [build-system]
 requires = ["hatchling"]
