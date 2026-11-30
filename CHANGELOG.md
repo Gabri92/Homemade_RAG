@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-30
+
+Phase 4a: the public demo. A web chat over an openly licensed exercise-science textbook, with cited sources, cost and abuse limits, hosted on Hugging Face Spaces.
+
 ### Added
 - The Hugging Face Space's own files (ADR 0014), in `space/`, copied to the Space's root by `homerag deploy-files`. `README.md` holds the Space's settings (`sdk: gradio`, bge-m3 preloaded when the Space is built) and its public page (attribution, limits, privacy). `app.py` starts the chat on `0.0.0.0`. `requirements.txt` is exported from `uv.lock`, with torch's CPU build, and a test checks that it matches the lock. `homerag chat --host` (default 127.0.0.1) sets the address the chat listens on. Step-by-step deploy guide: `docs/hosting.md`.
 - `homerag deploy-files` (ADR 0014, `demo/deploy.py`): the hosted demo's files, checked and copied into an empty folder (`build/space/` by default) to upload to the Space. Only the code, the configs and each curated document's `book.json` and index go, with an `ATTRIBUTION.md` (ADR 0010). An ePub or PDF, the on-disk caches, a `.env` file, the reference book's files, or any other file under `data/` stop the copy before it starts.
