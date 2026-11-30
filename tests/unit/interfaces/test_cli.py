@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 from homerag.interfaces.cli import app
@@ -186,14 +187,28 @@ def test_ask_exits_1_on_invalid_config(tmp_path: Path) -> None:
     assert "ERROR" in result.output
 
 
+@pytest.mark.usefixtures("limits_env")
 def test_chat_exits_1_on_an_invalid_document_list(tmp_path: Path) -> None:
     documents = tmp_path / "documents.yaml"
     documents.write_text("documents: []\n", encoding="utf-8")
+    ledger = tmp_path / "ledger.json"
 
-    result = runner.invoke(app, ["chat", "--documents", str(documents)])
+    result = runner.invoke(app, ["chat", "--documents", str(documents), "--ledger", str(ledger)])
 
     assert result.exit_code == 1
-    assert "ERROR" in result.output
+    assert "invalid document list" in result.output
+
+
+@pytest.mark.usefixtures("no_limits_env")
+def test_chat_does_not_start_without_its_limits(tmp_path: Path) -> None:
+    documents = tmp_path / "documents.yaml"
+    documents.write_text("documents: []\n", encoding="utf-8")
+    ledger = tmp_path / "ledger.json"
+
+    result = runner.invoke(app, ["chat", "--documents", str(documents), "--ledger", str(ledger)])
+
+    assert result.exit_code == 1
+    assert "HOMERAG_" in result.output
 
 
 def test_eval_compare_exits_1_on_a_folder_that_is_not_a_run(tmp_path: Path) -> None:

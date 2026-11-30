@@ -4,7 +4,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from homerag.config import Settings, load_documents, load_experiment
+from homerag.config import LimitsConfig, Settings, load_documents, load_experiment, load_limits
 
 
 def test_reads_api_key_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -20,6 +20,30 @@ def test_missing_api_key_fails_fast(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with pytest.raises(ValidationError, match="anthropic_api_key"):
         Settings(_env_file=None)  # type: ignore[call-arg]
+
+
+def test_reads_the_chat_limits_from_the_environment(limits_env: dict[str, str]) -> None:
+    limits = LimitsConfig(_env_file=None)  # type: ignore[call-arg]
+
+    assert (limits.daily_budget_usd, limits.total_budget_usd) == (1.5, 4.0)
+    assert limits.ends_on is not None
+    assert limits.ends_on.isoformat() == "2027-01-31"
+    assert limits.visitor_questions_per_day == 7
+
+
+def test_a_total_budget_below_one_day_is_rejected(
+    limits_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOMERAG_TOTAL_BUDGET_USD", "1")
+
+    with pytest.raises(ValidationError, match="at least daily_budget_usd"):
+        LimitsConfig(_env_file=None)  # type: ignore[call-arg]
+
+
+@pytest.mark.usefixtures("no_limits_env")
+def test_missing_limits_name_the_variable() -> None:
+    with pytest.raises(ValueError, match="daily_budget_usd"):
+        load_limits()
 
 
 # --- experiment configs ------------------------------------------------------------

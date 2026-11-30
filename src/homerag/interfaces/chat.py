@@ -1,13 +1,15 @@
 """Local web chat over the pipeline (Gradio, ADR 0011). The only module that imports gradio.
 
 No logic here: a question goes to `qa.answer()`, its citations to `qa.passages()`, and this
-module only lays out what they return. Each citation can be checked at two depths: in the
-chat, the cited chunk opens in place (what the model read); in the source panel, the whole
-section is shown with that chunk marked.
+module only lays out what they return. Before answering, `limits.UsageLedger` says whether
+the demo's budget and the visitor's limits allow the question (ADR 0013). Each citation can
+be checked at two depths: in the chat, the cited chunk opens in place (what the model read);
+in the source panel, the whole section is shown with that chunk marked.
 """
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from html import escape
 from typing import Any
 
@@ -16,6 +18,7 @@ from gradio.components.chatbot import ExampleMessage
 
 from homerag.config import DocumentEntry, ExperimentConfig, Settings, load_experiment
 from homerag.ingest import load_book
+from homerag.limits import UsageLedger
 from homerag.models import Answer, Book, Passage
 from homerag.qa import Resources, answer, format_citation, format_usage, load_resources, passages
 
@@ -106,12 +109,28 @@ def open_documents(entries: Sequence[DocumentEntry], settings: Settings) -> list
 
 
 def respond(
-    question: str, history: History, document: ChatDocument
+    question: str,
+    history: History,
+    document: ChatDocument,
+    ledger: UsageLedger,
+    ip: str,
 ) -> tuple[History, list[str], dict[str, str]]:
-    """Answer one question: the chat with the new turn, the source labels, their panels."""
-    if not question.strip():
+    """Answer one question within the limits: the chat with the new turn, the source labels,
+    their panels. A refused question gets the reason instead, and costs nothing."""
+    question = question.strip()
+    if not question:
         return history, [], {}
-    result = answer(question.strip(), document.resources, document.cfg)
+    now = datetime.now(UTC)
+    refusal = ledger.admit(ip, question, now)
+    if refusal:
+        refused = [
+            {"role": "user", "content": question},
+            {"role": "assistant", "content": refusal.message},
+        ]
+        return [*history, *refused], [], {}
+    result = answer(question, document.resources, document.cfg)
+    paid = result.usage.cost_usd if result.usage and not result.usage.cached else 0.0
+    ledger.record(paid, now)
     panels = {
         format_citation(p.citation): source_panel(p, document.entry)
         for p in passages(result, document.book)
@@ -167,7 +186,8 @@ def header(entry: DocumentEntry) -> str:
         f"{entry.author} · [{entry.license}]({entry.license_url}) · "
         f"[Read the book online]({entry.url})\n\n"
         "Answers come only from this document, in English, with numbered sources: open a "
-        "source to check the answer against the text. Not medical advice."
+        "source to check the answer against the text. Not medical advice. Your questions are "
+        "used only to answer them, and the demo has a daily budget."
     )
 
 
@@ -181,8 +201,11 @@ def pick_source(label: str | None, panels: dict[str, str]) -> str:
     return panels.get(label or "", EMPTY_PANEL)
 
 
-def build_app(documents: Sequence[ChatDocument]) -> gr.Blocks:
-    """The page: document, chat and menu on the left, the cited section on the right."""
+def build_app(documents: Sequence[ChatDocument], ledger: UsageLedger) -> gr.Blocks:
+    """The page: document, chat and menu on the left, the cited section on the right.
+
+    Every event is private (no API docs, not callable by Gradio's client libraries), and the
+    limits are checked inside the handler anyway, so a direct HTTP call meets them too."""
     by_title = {d.entry.title: d for d in documents}
     first = documents[0]
     app = gr.Blocks(title="homerag", analytics_enabled=False, fill_height=True)
@@ -214,14 +237,19 @@ def build_app(documents: Sequence[ChatDocument]) -> gr.Blocks:
         panels = gr.State({})
 
         # Handlers return one Gradio update per output: values or components, hence Any.
-        def ask(question: str, history: History, title: str) -> tuple[Any, ...]:
-            history, labels, found = respond(question, history, by_title[title])
+        def ask(
+            question: str, history: History, title: str, request: gr.Request
+        ) -> tuple[Any, ...]:
+            ip = request.client.host if request.client else "unknown"
+            history, labels, found = respond(question, history, by_title[title], ledger, ip)
             first_label = labels[0] if labels else None
             shown = found[first_label] if first_label else EMPTY_PANEL
             return history, gr.Radio(labels, value=first_label), shown, found, ""
 
-        def ask_suggested(picked: gr.SelectData, history: History, title: str) -> tuple[Any, ...]:
-            return ask(picked.value["text"], history, title)
+        def ask_suggested(
+            picked: gr.SelectData, history: History, title: str, request: gr.Request
+        ) -> tuple[Any, ...]:
+            return ask(picked.value["text"], history, title, request)
 
         def switch(title: str) -> tuple[Any, ...]:
             entry = by_title[title].entry
@@ -229,17 +257,24 @@ def build_app(documents: Sequence[ChatDocument]) -> gr.Blocks:
             return header(entry), chat_update, gr.Radio([], value=None), EMPTY_PANEL, {}
 
         answer_to = [chat, sources, panel, panels, box]
-        box.submit(ask, [box, chat, menu], answer_to)
-        chat.example_select(ask_suggested, [chat, menu], answer_to)
-        sources.input(pick_source, [sources, panels], panel)
+        private = "private"
+        box.submit(ask, [box, chat, menu], answer_to, api_visibility=private)
+        chat.example_select(ask_suggested, [chat, menu], answer_to, api_visibility=private)
+        sources.input(pick_source, [sources, panels], panel, api_visibility=private)
         sources.input(None, js=SCROLL_TO_PANEL)
-        menu.change(switch, menu, [top, chat, sources, panel, panels])
+        menu.change(switch, menu, [top, chat, sources, panel, panels], api_visibility=private)
         panel.change(None, js=SCROLL_TO_MARK)
+    app.queue(api_open=False)
     return app
 
 
-def launch(documents: Sequence[ChatDocument], port: int) -> None:
+def launch(documents: Sequence[ChatDocument], ledger: UsageLedger, port: int) -> None:
     """Serve the chat on this machine only (no public link), until Ctrl+C."""
-    build_app(documents).launch(
-        server_name="127.0.0.1", server_port=port, share=False, inbrowser=False, css=CSS
+    build_app(documents, ledger).launch(
+        server_name="127.0.0.1",
+        server_port=port,
+        share=False,
+        inbrowser=False,
+        css=CSS,
+        footer_links=["gradio", "settings"],  # no "Use via API" link
     )

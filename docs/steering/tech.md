@@ -46,6 +46,7 @@ uv run homerag eval compare <run_a> <run_b>
 
 ## Secrets and configuration
 - `ANTHROPIC_API_KEY` and the like only in `.env` (gitignored; `.env.example` lists the variables), read through `pydantic-settings` as `SecretStr`, never logged. Use a key from a Console workspace dedicated to this project, with a spending limit; the shared demo gets its own key. `.claude/settings.json` denies Claude Code reading `.env`.
+- The web chat's cost and abuse limits are `HOMERAG_*` variables in `.env` (or the host's secret store), read by `config.LimitsConfig` (ADR 0013): their values are not committed, and `homerag chat` does not start without them.
 - No magic values in code: models, k, chunk sizes and prompts live in the experiment config.
 
 ## Dependency policy
