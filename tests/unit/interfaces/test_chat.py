@@ -69,9 +69,14 @@ LIMITS = LimitsConfig(
 IP = "203.0.113.7"
 
 
-def document(reply: str, llm: FakeLLM | None = None) -> ChatDocument:
-    resources = fake_resources(INDEX, llm or FakeLLM(reply), CFG.language_gate)
-    return ChatDocument(ENTRY, CFG, resources, BOOK)
+def document(
+    reply: str, llm: FakeLLM | None = None, visitor_llm: FakeLLM | None = None
+) -> ChatDocument:
+    """A document whose suggested and free questions share one fake LLM, unless told apart."""
+    llm = llm or FakeLLM(reply)
+    resources = fake_resources(INDEX, llm, CFG.language_gate)
+    visitor = fake_resources(INDEX, visitor_llm or llm, CFG.language_gate)
+    return ChatDocument(ENTRY, CFG, resources, BOOK, visitor)
 
 
 @pytest.fixture
@@ -117,6 +122,17 @@ def test_a_question_over_a_limit_gets_the_reason_and_no_llm_call(ledger: UsageLe
     assert history[0]["content"] == QUESTION
     assert "budget for this demo is used up" in history[1]["content"]
     assert (labels, panels) == ([], {})
+
+
+def test_only_the_suggested_questions_reach_the_cached_llm(ledger: UsageLedger) -> None:
+    suggested_llm, visitor_llm = FakeLLM("Eight weeks [1]."), FakeLLM("Eight weeks [1].")
+    doc = document("", suggested_llm, visitor_llm)
+
+    ask(QUESTION, doc, ledger)  # one of ENTRY's suggested questions
+    ask("How long is the base period in weeks?", doc, ledger)
+
+    assert len(suggested_llm.requests) == 1
+    assert len(visitor_llm.requests) == 1
 
 
 def test_the_api_not_answering_gets_a_plain_message(ledger: UsageLedger) -> None:

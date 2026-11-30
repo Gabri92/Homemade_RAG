@@ -46,10 +46,10 @@ Answers are cached in `data/cache/llm/` (one JSON per request): asking the same 
 
 | Command | What it does |
 |---|---|
-| `uv run homerag chat` | Web chat on http://127.0.0.1:7860, this machine only. Pick a document from `configs/documents.yaml` (for now the openly licensed one), ask in English, and check each answer: every cited chunk opens under the answer, and the source panel shows the whole cited section with the passage the model read highlighted. Needs each document's index and `ANTHROPIC_API_KEY`; about a cent per question, cached like `ask`. Ctrl+C to stop |
+| `uv run homerag chat` | Web chat on http://127.0.0.1:7860, this machine only. Pick a document from `configs/documents.yaml` (for now the openly licensed one), ask in English, and check each answer: every cited chunk opens under the answer, and the source panel shows the whole cited section with the passage the model read highlighted. Needs each document's index and `ANTHROPIC_API_KEY`; about a cent per question. Only the document's suggested questions are cached like `ask`: any other question is answered from the cache if it is already there, but never written to it. Ctrl+C to stop |
 | `uv run homerag chat --port 7861` | Same, on another port |
 | `uv run homerag chat --documents <file>.yaml` | Same, with another list of documents (title, author, license, URL, experiment config) |
-| `uv run homerag chat --ledger <file>.json` | Same, keeping the demo's spend in another file (default `data/usage/ledger.json`) |
+| `uv run homerag chat --ledger <file>.json` | Same, keeping the demo's spend in another file (default `data/usage/ledger.json`; or the `HOMERAG_LEDGER` environment variable, read from the environment only, not from `.env`). On a host it must be on a persistent disk. At start the chat prints the total spent so far: back at zero after a restart means the file was lost |
 
 The first start loads bge-m3 and each index (about 20 s). Each question is answered on its own: follow-ups are not rewritten yet.
 

@@ -154,11 +154,13 @@ def _usage(model: str, tokens_in: int, tokens_out: int, seconds: float) -> Usage
     return usage
 
 
-def cached(llm: LLM, cache_dir: Path = CACHE_ROOT) -> LLM:
+def cached(llm: LLM, cache_dir: Path = CACHE_ROOT, store: bool = True) -> LLM:
     """Wrap `llm` with an on-disk cache: one JSON file per request. A hit is marked `cached`.
 
     The file is written under a temporary name and then renamed, so an interrupted run never
-    leaves a half-written answer.
+    leaves a half-written answer. With `store=False` the cache is only read: a request already
+    on disk is served from it, a new one is never written. That is for requests whose text
+    must not be kept, such as the public demo's visitors' questions (ADR 0013).
     """
 
     def complete_with_cache(request: LLMRequest) -> Completion:
@@ -169,6 +171,8 @@ def cached(llm: LLM, cache_dir: Path = CACHE_ROOT) -> LLM:
                 data["text"], data["stop_reason"], Usage(**data["usage"], cached=True)
             )
         completion = llm(request)
+        if not store:
+            return completion
         cache_dir.mkdir(parents=True, exist_ok=True)
         data = {
             "text": completion.text,

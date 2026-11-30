@@ -47,4 +47,5 @@ A new core module, `limits.py`, asked by the chat before each question and told 
 - The ledger needs a disk that persists across restarts. On a host with an ephemeral disk the total budget would restart from zero, so hosting (step 6) must provide persistent storage or rely on the console spending limit.
 - Behind a reverse proxy the client address is the proxy's. Hosting must read the visitor's address from the proxy's header, or every visitor shares one limit.
 - The ledger stores no question, but the on-disk LLM cache (`data/cache/llm/`) keys each answer by the whole request, question text included. Before the public link (step 6), visitors' questions must not be cached, or the cache must be emptied on a short schedule, so that "used only to answer them" stays true.
+- *Update 2026-11-30:* the two points above are handled in code. The chat writes the LLM cache only for the document's suggested questions, and reads it for all; the ledger's path can come from `HOMERAG_LEDGER`, and the chat prints the total spent so far when it starts.
 - `homerag chat` now needs the `HOMERAG_*` variables even on this machine. Generous values can be set locally.
