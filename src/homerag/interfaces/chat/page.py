@@ -26,7 +26,8 @@ LOGGED_HOPS = 5
 WARMING_UP = "The demo is starting up: this first answer takes a little longer."
 
 # Narrower than this, Gradio stacks the two columns: the source panel goes under the chat.
-NARROW_PX = 720
+# Below 768 px Gradio's page is at most 640 px wide, too narrow for both columns' min_width.
+NARROW_PX = 767
 
 # The chat never gets shorter than this; its box adds room for the question box under it,
 # so in a short window the page scrolls instead of the question box being cut off.
