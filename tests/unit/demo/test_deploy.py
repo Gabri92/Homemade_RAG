@@ -138,3 +138,15 @@ def test_space_requirements_pin_the_locked_versions() -> None:
     assert pinned
     stale = {name: version for name, version in pinned if version not in locked.get(name, set())}
     assert stale == {}, "run the uv export command at the top of space/requirements.txt"
+
+
+def test_space_requirements_leave_torch_to_zerogpu() -> None:
+    """ZeroGPU's image brings torch and refuses a `torch==` line it does not support, such as a
+    `+cpu` build (ADR 0014, update): the export leaves torch out."""
+    names = [
+        line.split("==")[0]
+        for line in Path("space/requirements.txt").read_text(encoding="utf-8").splitlines()
+        if "==" in line and not line.startswith(("#", " "))
+    ]
+
+    assert "torch" not in names
