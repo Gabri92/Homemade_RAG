@@ -2,8 +2,8 @@
 
 import gradio as gr
 
+from homerag.demo.limits import UsageLedger
 from homerag.interfaces.chat.page import build_app, suggestions
-from homerag.limits import UsageLedger
 from tests.conftest import ENTRY, chat_document
 
 

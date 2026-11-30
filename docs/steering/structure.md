@@ -26,7 +26,6 @@ src/homerag/
   index.py       # vector index: build, save, load, ensure_index, open_index (BM25 with 5.3)
   retrieval.py   # RETRIEVERS: dense (then bm25, RRF fusion, rerank in Phase 5); search, format_results
   language.py    # language gate: build_detector, is_english(text, detector, cfg), NOTICE
-  limits.py      # cost and abuse limits of the demo (ADR 0013): check, UsageLedger (spend on disk, visitors in memory)
   llm.py         # the single access point to the Anthropic API: LLMRequest -> Completion, cache, cost, prompts
   qa.py          # answer(question, resources, cfg) -> Answer: gate -> retrieve -> generate -> citations;
                  #   passages(answer, book): each cited section with the chunk the model read marked
@@ -38,8 +37,11 @@ src/homerag/
     parts.py     #   the parts of a run, each scored on its own: run_gate, run_retrieval, run_generation
     run.py       #   run_experiment: the parts on the golden set, metrics per category, cost, provenance (`retrieval_only` skips answers)
     report.py    #   run files: result_rows, save_run, load_run, format_*, compare_runs (RUN_FORMAT)
+  demo/          # what the public demo needs beyond the RAG (ADR 0015); the core never imports it
+    limits.py    #   cost and abuse limits (ADR 0013): check, UsageLedger (spend on disk, visitors in memory)
+    deploy.py    #   what the Space receives (ADR 0014): code_files, check_files (nothing from the reference book), prepare_space
   interfaces/    # what talks to a person (ADR 0012); the core never imports it
-    cli.py       #   typer commands: dump, ingest, inspect, sections, index, search, ask, chat, eval check, eval run, eval compare
+    cli.py       #   typer commands: dump, ingest, inspect, sections, index, search, ask, chat, deploy-files, eval check, eval run, eval compare
     chat/        #   local web chat (Gradio, ADR 0011): import its modules, nothing is re-exported
       documents.py #   the documents offered: opened at start, models loaded in the background
       answers.py   #   one question within the limits -> chat messages and source panels (no gradio)
@@ -51,6 +53,7 @@ eval/datasets/         # golden.jsonl (hand-written, gitignored: kept local, ADR
                        # + one set per curated document of the demo, committed (open license): exercise-science*.jsonl + .md (method)
 eval/runs/             # run outputs (gitignored)
 data/                  # raw/, processed/, index/, cache/ (gitignored)
+build/space/           # the hosted demo's files, from `homerag deploy-files` (gitignored)
 notes/                 # personal notes: prompting, building in public (gitignored)
 tests/                 # one kind of test = one folder (see conventions.md, "Tests")
   conftest.py          #   shared fixtures and fakes (make_epub, blocks_of, page_marker; FakeLLM, fake_resources; a synthetic golden set)
@@ -66,8 +69,9 @@ tests/                 # one kind of test = one folder (see conventions.md, "Tes
 ```
 
 ## Rules
+- **The top level is the core (ADR 0015):** the modules directly in `src/homerag/` are the RAG product (ingestion, chunking, embedding, index, retrieval, language gate, LLM access, question answering, data types, configuration). Anything else lives in a subpackage named after what it serves: `eval/`, `demo/`, `interfaces/`.
 - **Interfaces apart from the core (ADR 0012):** everything that talks to a person lives in `interfaces/` (the CLI, the web chat, later the hosted demo). An interface reads input, calls the core's public functions (`qa`, `eval`, `ingest`, `index`, `retrieval`) and lays out what comes back, with no RAG logic of its own. The core never imports `interfaces/`.
-- **Dependencies flow one way:** `interfaces` → `qa` / `eval` → the rest. `models.py` imports no other project module.
+- **Dependencies flow one way:** `interfaces` → `qa` / `eval` / `demo` → the rest. The core never imports `demo/` or `interfaces/`. `models.py` imports no other project module.
 - **One external library, one module:** `anthropic` only in `llm.py`, `sentence_transformers`, `transformers` and `torch` only in `embedding.py`, `lingua` only in `language.py`, `ebooklib` and `bs4` only in `ingest/epub/`, `gradio` only in `interfaces/chat/page.py`, `typer` only in `interfaces/cli.py`. Replacing a technology then touches one file.
 - These rules are checked by `tests/unit/test_architecture.py`: a new external library gets its line in `OWNERS` there.
 - **Interchangeable strategies = functions with the same signature in a dictionary.** Example:
@@ -118,4 +122,6 @@ To be introduced at the start of chunking, not before (YAGNI). They are for **ex
 | A new prompt or prompt version | a new file in `prompts/` |
 | A new command | `interfaces/cli.py` |
 | A new way to reach the pipeline (web page, hosted demo, API) | a module in `interfaces/` |
+| Code the public demo needs that is not a pipeline step (limits, deployment, usage metrics) | a module in `demo/` |
+| A file the hosted demo needs | `CODE` in `demo/deploy.py` (data under `data/` comes from `configs/documents.yaml`) |
 | A new data type | `models.py` |

@@ -12,9 +12,9 @@ import gradio as gr
 from gradio.components.chatbot import ExampleMessage
 
 from homerag.config import DocumentEntry
+from homerag.demo.limits import UsageLedger, visitor_address
 from homerag.interfaces.chat.answers import EMPTY_PANEL, History, header, pick_source, respond
 from homerag.interfaces.chat.documents import ChatDocument
-from homerag.limits import UsageLedger, visitor_address
 
 logger = logging.getLogger(__name__)
 
