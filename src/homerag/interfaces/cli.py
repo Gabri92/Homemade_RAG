@@ -8,6 +8,7 @@ from typing import Annotated
 import typer
 
 from homerag.config import load_documents, load_experiment, load_limits, load_settings
+from homerag.demo.deploy import prepare_space
 from homerag.demo.limits import UsageLedger
 from homerag.eval.dataset import check_references, load_golden
 from homerag.eval.report import compare_runs, format_cost, format_gate, format_metrics, load_run
@@ -39,6 +40,7 @@ GOLDEN = Path("eval/datasets/golden.jsonl")
 BASELINE = Path("configs/experiments/baseline.yaml")
 DOCUMENTS = Path("configs/documents.yaml")
 LEDGER = Path("data/usage/ledger.json")
+SPACE = Path("build/space")
 
 
 @app.callback()
@@ -194,6 +196,29 @@ def chat(
     typer.echo(f"Chat on http://127.0.0.1:{port} (Ctrl+C to stop)")
     typer.echo("The models load in the background: the first question waits for them")
     launch(opened, usage, port)
+
+
+@app.command("deploy-files")
+def deploy_files(
+    out_dir: Annotated[
+        Path, typer.Argument(file_okay=False, help="Empty folder to fill, then upload.")
+    ] = SPACE,
+    documents: Annotated[
+        Path, typer.Option(exists=True, dir_okay=False, help="Documents to deploy (YAML).")
+    ] = DOCUMENTS,
+) -> None:
+    """Check the hosted demo's files and copy them into OUT_DIR (ADR 0014).
+
+    Only the code, the configs and each curated document's book.json and index go; anything
+    from the reference book, a cache, an ePub or PDF, or a secret stops the copy."""
+    try:
+        files = prepare_space(documents, load_documents(documents), out_dir)
+    except (ValueError, OSError) as error:  # refused file, bad list, missing index, out_dir
+        typer.echo(f"ERROR {error}")
+        raise typer.Exit(code=1) from error
+    for path in files:
+        typer.echo(path.as_posix())
+    typer.echo(f"{len(files)} files in {out_dir}: upload this folder to the Space")
 
 
 def ledger_status(path: Path, total_usd: float) -> str:

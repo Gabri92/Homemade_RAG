@@ -39,8 +39,9 @@ src/homerag/
     report.py    #   run files: result_rows, save_run, load_run, format_*, compare_runs (RUN_FORMAT)
   demo/          # what the public demo needs beyond the RAG (ADR 0015); the core never imports it
     limits.py    #   cost and abuse limits (ADR 0013): check, UsageLedger (spend on disk, visitors in memory)
+    deploy.py    #   what the Space receives (ADR 0014): code_files, check_files (nothing from the reference book), prepare_space
   interfaces/    # what talks to a person (ADR 0012); the core never imports it
-    cli.py       #   typer commands: dump, ingest, inspect, sections, index, search, ask, chat, eval check, eval run, eval compare
+    cli.py       #   typer commands: dump, ingest, inspect, sections, index, search, ask, chat, deploy-files, eval check, eval run, eval compare
     chat/        #   local web chat (Gradio, ADR 0011): import its modules, nothing is re-exported
       documents.py #   the documents offered: opened at start, models loaded in the background
       answers.py   #   one question within the limits -> chat messages and source panels (no gradio)
@@ -52,6 +53,7 @@ eval/datasets/         # golden.jsonl (hand-written, gitignored: kept local, ADR
                        # + one set per curated document of the demo, committed (open license): exercise-science*.jsonl + .md (method)
 eval/runs/             # run outputs (gitignored)
 data/                  # raw/, processed/, index/, cache/ (gitignored)
+build/space/           # the hosted demo's files, from `homerag deploy-files` (gitignored)
 notes/                 # personal notes: prompting, building in public (gitignored)
 tests/                 # one kind of test = one folder (see conventions.md, "Tests")
   conftest.py          #   shared fixtures and fakes (make_epub, blocks_of, page_marker; FakeLLM, fake_resources; a synthetic golden set)
@@ -121,4 +123,5 @@ To be introduced at the start of chunking, not before (YAGNI). They are for **ex
 | A new command | `interfaces/cli.py` |
 | A new way to reach the pipeline (web page, hosted demo, API) | a module in `interfaces/` |
 | Code the public demo needs that is not a pipeline step (limits, deployment, usage metrics) | a module in `demo/` |
+| A file the hosted demo needs | `CODE` in `demo/deploy.py` (data under `data/` comes from `configs/documents.yaml`) |
 | A new data type | `models.py` |

@@ -55,6 +55,16 @@ The page opens at once; bge-m3 loads in the background (about 20 s with a GPU), 
 
 The chat does not start without its cost and abuse limits (ADR 0013), set in `.env`: `HOMERAG_DAILY_BUDGET_USD`, `HOMERAG_TOTAL_BUDGET_USD`, `HOMERAG_ENDS_ON` (optional date), `HOMERAG_VISITOR_QUESTIONS_PER_DAY`, `HOMERAG_MAX_QUESTION_CHARS`, and `HOMERAG_TRUSTED_PROXIES` (optional, default 0: how many proxies in front of the chat append to X-Forwarded-For; 1 or more only on a host). The spend so far, per day and in total, is in the spend ledger `data/usage/ledger.json` (no question, no IP address). Deleting it starts both budgets from zero. What each variable limits: the README, "Quick start".
 
+## Hosted demo (Phase 4a, ADR 0014)
+
+| Command | What it does |
+|---|---|
+| `uv run homerag deploy-files` | Check the files the Hugging Face Space receives and copy them into `build/space/` (gitignored), which must be empty or missing: `src/homerag/`, `pyproject.toml`, `uv.lock`, `configs/documents.yaml` and each listed document's experiment config, `book.json` and index, plus an `ATTRIBUTION.md` (ADR 0010). Anything from the reference book, `data/cache/`, an ePub or PDF, a `.env` file or any other file under `data/` stops it before a file is copied (exit code 1, every problem listed). Run it from the project folder, after `homerag index` on each document. Free, offline |
+| `uv run homerag deploy-files <folder>` | Same, into another empty folder |
+| `uv run homerag deploy-files --documents <file>.yaml` | Same, for another list of documents (inside the project folder) |
+
+The folder is what you upload to the Space: nothing else of the project goes there.
+
 ## Golden set
 
 | Command | What it does |

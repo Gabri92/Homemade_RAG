@@ -211,6 +211,31 @@ def test_chat_does_not_start_without_its_limits(tmp_path: Path) -> None:
     assert "HOMERAG_" in result.output
 
 
+def test_deploy_files_exits_1_on_an_invalid_document_list(tmp_path: Path) -> None:
+    documents = tmp_path / "documents.yaml"
+    documents.write_text("documents: []\n", encoding="utf-8")
+
+    result = runner.invoke(
+        app, ["deploy-files", str(tmp_path / "space"), "--documents", str(documents)]
+    )
+
+    assert result.exit_code == 1
+    assert "invalid document list" in result.output
+
+
+def test_deploy_files_lists_what_it_copied(
+    space_project: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(space_project)  # the command works from the project folder
+
+    result = runner.invoke(app, ["deploy-files", str(tmp_path / "space")])
+
+    assert result.exit_code == 0
+    assert "data/processed/curated/book.json" in result.output
+    assert "ATTRIBUTION.md" in result.output
+    assert "upload this folder" in result.output
+
+
 def test_ledger_status_says_when_the_total_starts_from_zero(tmp_path: Path) -> None:
     ledger = tmp_path / "ledger.json"
 

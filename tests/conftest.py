@@ -10,12 +10,18 @@ import pytest
 from ebooklib import epub
 
 from homerag.chunking import BLOCK_SEPARATOR
-from homerag.config import DocumentEntry, LanguageGateConfig, LimitsConfig, load_experiment
+from homerag.config import (
+    DocumentEntry,
+    ExperimentConfig,
+    LanguageGateConfig,
+    LimitsConfig,
+    load_experiment,
+)
 from homerag.demo.limits import UsageLedger
 from homerag.embedding import Vectors
 from homerag.eval.dataset import GoldenQuestion
-from homerag.index import VectorIndex
-from homerag.ingest import html_to_blocks
+from homerag.index import INDEX_ROOT, VectorIndex, index_dir
+from homerag.ingest import html_to_blocks, save_book
 from homerag.interfaces.chat.documents import ChatDocument
 from homerag.language import build_detector
 from homerag.llm import Completion, LLMRequest
@@ -251,3 +257,54 @@ def loaded(llm: FakeLLM) -> Future[Resources]:
 def ledger(tmp_path: Path) -> UsageLedger:
     """The chat's usage ledger, empty, under LIMITS."""
     return UsageLedger(tmp_path / "ledger.json", LIMITS)
+
+
+# --- a synthetic project for the hosted demo's files -------------------------------------
+
+CURATED = Path("configs/experiments/curated.yaml")
+
+
+@pytest.fixture
+def space_project(tmp_path: Path) -> Path:
+    """A project folder with code, one curated document (book.json and index), and the
+    reference book's files beside it: its book.json and index, an ePub, an LLM cache.
+    Every file is synthetic."""
+    root = tmp_path / "project"
+    for path in ("src/homerag/qa.py", "src/homerag/prompts/answer_v1.md", "pyproject.toml"):
+        write(root / path, "synthetic")
+    write(root / "src/homerag/__pycache__/qa.cpython-312.pyc", "bytecode")
+    write(root / "uv.lock", "synthetic")
+    baseline = Path("configs/experiments/baseline.yaml").read_text(encoding="utf-8")
+    write(root / "configs/experiments/baseline.yaml", baseline)
+    curated_document = "data/processed/curated/book.json"
+    write(root / CURATED, baseline.replace("data/processed/book.json", curated_document))
+    write(root / "configs/documents.yaml", f"documents:\n  - {documents_entry()}\n")
+    book_with_index(root, Path(curated_document), "curated.epub", load_experiment(root / CURATED))
+    book_with_index(root, Path("data/processed/book.json"), "reference.epub", CHAT_CFG)
+    write(root / "data/raw/reference.epub", "synthetic")
+    write(root / "data/cache/llm/answer.json", "synthetic")
+    return root
+
+
+def documents_entry(config: Path = CURATED) -> str:
+    """One entry of configs/documents.yaml, as flow-style YAML."""
+    return (
+        "{title: Curated Book, author: A. Author, url: 'https://example.org/curated', "
+        "license: CC BY 4.0, license_url: 'https://creativecommons.org/licenses/by/4.0/', "
+        f"config: {config.as_posix()}}}"
+    )
+
+
+def book_with_index(root: Path, document: Path, source: str, cfg: ExperimentConfig) -> None:
+    """A synthetic book.json at `document` and two index files where `cfg` expects them."""
+    book = Book(source, BOOK.sections)
+    (root / document).parent.mkdir(parents=True, exist_ok=True)
+    save_book(book, root / document)
+    folder = root / index_dir(book, cfg, INDEX_ROOT)
+    write(folder / "chunks.json", "[]")
+    write(folder / "vectors.npy", "synthetic")
+
+
+def write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
