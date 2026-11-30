@@ -41,10 +41,12 @@ PANEL_MIN_PX = 200
 # source panel grow, the menu, the question box and the source list keep their size, and long
 # text scrolls inside the chat or the panel. Gradio gives every child of an equal-height row's
 # column a share of the free space, hence the reset to `flex: 0 0 auto`. On a narrow screen
-# the columns are stacked: the page scrolls: the chat column (header included) fills the
-# window, the panel under it most of it. Gradio's columns wrap: in a column too short for its
-# children the last one would move to a new column on the right, out of the window, so they
-# never wrap; the source list scrolls past a share of the window, so the panel keeps room.
+# the columns are stacked: the page scrolls: the chat column (header included) fills at least
+# the window, the panel under it most of it; a minimum height, not a height, so a column taller
+# than the window pushes the next one down instead of overlapping it. Gradio's columns wrap:
+# in a column too short for its children the last one would move to a new column on the right,
+# out of the window, so they never wrap; the source list scrolls past a share of the window,
+# so the panel keeps room.
 CSS = f"""
 #chat-column, #source-column {{ flex-wrap: nowrap !important; }}
 #chat-column > *, #source-column > * {{ flex: 0 0 auto !important; }}
@@ -76,8 +78,8 @@ CSS = f"""
 @media (max-width: {NARROW_PX}px) {{
   #doc-header h3 {{ font-size: 1.05em; margin-bottom: 2px; }}
   #doc-header p {{ font-size: 0.85em; margin: 2px 0; }}
-  #chat-column {{ height: calc(100dvh - 32px); }}
-  #source-column {{ height: 85dvh; }}
+  #chat-column {{ height: auto !important; min-height: calc(100dvh - 32px); }}
+  #source-column {{ height: auto !important; min-height: 85dvh; }}
 }}
 """
 

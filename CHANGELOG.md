@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-11-30
+
+### Fixed
+- Web chat in a narrow and short PC window: the stacked columns no longer overlap (the document menu over the list of sources). A stacked column now has a minimum height instead of a fixed one, so a column taller than the window pushes the next one down.
+
 ## [0.6.0] - 2026-11-30
 
 Phase 4a: the public demo. A web chat over an openly licensed exercise-science textbook, with cited sources, cost and abuse limits, hosted on Hugging Face Spaces.
