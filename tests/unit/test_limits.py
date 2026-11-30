@@ -22,7 +22,6 @@ CFG = LimitsConfig(
     daily_budget_usd=1.0,
     total_budget_usd=3.0,
     visitor_questions_per_day=3,
-    visitor_questions_per_minute=2,
     max_question_chars=50,
 )
 NOW = datetime(2026, 12, 1, 21, 30, tzinfo=UTC)
@@ -44,7 +43,6 @@ def test_a_question_within_every_limit_is_admitted() -> None:
         (Spend(1.0, {"2026-12-01": {"cost_usd": 1.0, "questions": 50}}), [], "q", "daily_budget"),
         (Spend(), [], "x" * 51, "too_long"),
         (Spend(), [NOW - timedelta(hours=h) for h in (1, 2, 3)], "q", "visitor_day"),
-        (Spend(), [NOW - timedelta(seconds=s) for s in (5, 30)], "q", "visitor_minute"),
     ],
 )
 def test_each_limit_refuses_with_its_own_reason(
@@ -102,11 +100,11 @@ def test_the_daily_budget_resets_the_next_day_and_the_total_never(tmp_path: Path
 def test_a_visitor_is_limited_and_another_is_not(tmp_path: Path) -> None:
     usage = ledger(tmp_path)
 
-    assert usage.admit(IP, "q", NOW) is None
-    assert usage.admit(IP, "q", NOW) is None
+    for _ in range(3):  # several at once: there is no per-minute limit
+        assert usage.admit(IP, "q", NOW) is None
     refusal = usage.admit(IP, "q", NOW)
     assert refusal is not None
-    assert refusal.limit == "visitor_minute"
+    assert refusal.limit == "visitor_day"
     assert usage.admit("198.51.100.1", "q", NOW) is None
 
 
@@ -114,8 +112,8 @@ def test_a_refused_question_does_not_count_for_the_visitor(tmp_path: Path) -> No
     usage = ledger(tmp_path)
 
     assert usage.admit(IP, "x" * 51, NOW) is not None
-    assert usage.admit(IP, "q", NOW) is None
-    assert usage.admit(IP, "q", NOW) is None
+    for _ in range(3):
+        assert usage.admit(IP, "q", NOW) is None
 
 
 def test_visitors_are_forgotten_the_next_day(tmp_path: Path) -> None:

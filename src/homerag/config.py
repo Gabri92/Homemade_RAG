@@ -44,9 +44,8 @@ class LimitsConfig(BaseSettings):
     total_budget_usd: float = Field(gt=0)
     # Last day (UTC) the demo answers; empty means no end date.
     ends_on: date | None = None
-    # Per visitor: questions per UTC day and per minute, and the longest question accepted.
+    # Per visitor: questions per UTC day, and the longest question accepted.
     visitor_questions_per_day: int = Field(gt=0)
-    visitor_questions_per_minute: int = Field(gt=0)
     max_question_chars: int = Field(gt=0)
     # Proxies in front of the chat that add the address they received a request from to
     # X-Forwarded-For (a hosted demo; ADR 0014). 0, the default: the header is ignored and the

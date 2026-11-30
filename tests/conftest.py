@@ -111,7 +111,6 @@ LIMIT_VARIABLES = {
     "HOMERAG_TOTAL_BUDGET_USD": "4",
     "HOMERAG_ENDS_ON": "2027-01-31",
     "HOMERAG_VISITOR_QUESTIONS_PER_DAY": "7",
-    "HOMERAG_VISITOR_QUESTIONS_PER_MINUTE": "2",
     "HOMERAG_MAX_QUESTION_CHARS": "300",
 }
 
@@ -227,7 +226,6 @@ LIMITS = LimitsConfig(
     daily_budget_usd=0.001,
     total_budget_usd=1.0,
     visitor_questions_per_day=5,
-    visitor_questions_per_minute=5,
     max_question_chars=100,
 )
 IP = "203.0.113.7"
