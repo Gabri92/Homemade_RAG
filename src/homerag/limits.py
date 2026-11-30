@@ -26,9 +26,7 @@ from homerag.config import LimitsConfig
 # Bump on every change to the ledger file's format: an old file must be moved away, not read.
 LEDGER_SCHEMA_VERSION = 1
 
-Limit = Literal["ended", "daily_budget", "too_long", "visitor_day", "visitor_minute"]
-
-MINUTE = timedelta(minutes=1)
+Limit = Literal["ended", "daily_budget", "too_long", "visitor_day"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,10 +76,6 @@ def check(
         return Refusal(
             "visitor_day",
             f"You have reached today's question limit for this demo. It resets {reopens(now)}.",
-        )
-    if sum(t > now - MINUTE for t in asked) >= cfg.visitor_questions_per_minute:
-        return Refusal(
-            "visitor_minute", "Too many questions in a short time: wait a minute and ask again."
         )
     return None
 
