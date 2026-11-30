@@ -48,6 +48,7 @@ Answers are cached in `data/cache/llm/` (one JSON per request): asking the same 
 |---|---|
 | `uv run homerag chat` | Web chat on http://127.0.0.1:7860, this machine only. Pick a document from `configs/documents.yaml` (for now the openly licensed one), ask in English, and check each answer: every cited chunk opens under the answer, and the source panel shows the whole cited section with the passage the model read highlighted. Needs each document's index and `ANTHROPIC_API_KEY`; about a cent per question. Only the document's suggested questions are cached like `ask`: any other question is answered from the cache if it is already there, but never written to it. Ctrl+C to stop |
 | `uv run homerag chat --port 7861` | Same, on another port |
+| `uv run homerag chat --host 0.0.0.0` | Same, reachable from other machines: only on a host, behind its proxy (the Space's `app.py` does this). On your own machine keep the default, 127.0.0.1 |
 | `uv run homerag chat --documents <file>.yaml` | Same, with another list of documents (title, author, license, URL, experiment config) |
 | `uv run homerag chat --ledger <file>.json` | Same, keeping the demo's spend in another file (default `data/usage/ledger.json`; or the `HOMERAG_LEDGER` environment variable, read from the environment only, not from `.env`). On a host it must be on a persistent disk. At start the chat prints the total spent so far: back at zero after a restart means the file was lost |
 
@@ -63,7 +64,13 @@ The chat does not start without its cost and abuse limits (ADR 0013), set in `.e
 | `uv run homerag deploy-files <folder>` | Same, into another empty folder |
 | `uv run homerag deploy-files --documents <file>.yaml` | Same, for another list of documents (inside the project folder) |
 
-The folder is what you upload to the Space: nothing else of the project goes there.
+The folder is what you upload to the Space: nothing else of the project goes there. The Space's own files (`README.md` with its settings, `app.py`, `requirements.txt`) come from `space/` and land at its root. Step-by-step deploy: `docs/hosting.md`.
+
+After changing dependencies (`uv.lock`), regenerate the Space's requirements; a unit test fails until you do:
+
+| Command | What it does |
+|---|---|
+| `uv export --no-dev --no-hashes --no-emit-project --emit-index-url --output-file space/requirements.txt` | The runtime dependencies pinned as in `uv.lock`, with torch's CPU build on Linux |
 
 ## Golden set
 

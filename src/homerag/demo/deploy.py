@@ -7,7 +7,8 @@ reference book's files, or any other file under `data/` stop the whole copy. The
 into an empty folder, with an attribution file for the documents (ADR 0010), and the author
 uploads that folder.
 
-Every path is relative to `root`, the project folder, as the configs' paths are.
+Every path is relative to `root`, the project folder, as the configs' paths are. The files
+of `space/` land at the Space's root, every other file at its own path.
 """
 
 import shutil
@@ -18,8 +19,10 @@ from homerag.config import DocumentEntry, ExperimentConfig, load_experiment
 from homerag.index import INDEX_ROOT, index_dir
 from homerag.ingest import load_book
 
-# The code the Space runs. `src/homerag/` goes whole: the package is installed as one.
-CODE = (Path("src/homerag"), Path("pyproject.toml"), Path("uv.lock"))
+# The Space's own files (README with its settings, app.py, requirements.txt): at its root.
+SPACE = Path("space")
+# What the Space runs: its own files and the package, whole (app.py puts `src/` on the path).
+CODE = (SPACE, Path("src/homerag"), Path("pyproject.toml"), Path("uv.lock"))
 # The reference book's experiment config: its document and index are never deployed.
 REFERENCE_CONFIG = Path("configs/experiments/baseline.yaml")
 ATTRIBUTION = Path("ATTRIBUTION.md")
@@ -107,6 +110,11 @@ def refusal(path: Path, allowed_data: set[Path], reference: Sequence[Path]) -> s
     return next((reason for broken, reason in rules if broken), None)
 
 
+def deployed_as(path: Path) -> Path:
+    """Where a project file lands in the Space: `space/` files at its root."""
+    return path.relative_to(SPACE) if path.is_relative_to(SPACE) else path
+
+
 def attribution(documents: Sequence[tuple[DocumentEntry, ExperimentConfig]]) -> str:
     """The attribution file for the deployed documents (ADR 0010): title, author, source,
     license, what was changed, and no endorsement."""
@@ -149,8 +157,8 @@ def prepare_space(
     if problems:
         raise ValueError("refused, nothing copied:\n" + "\n".join(problems))
     for path in files:
-        (out_dir / path).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(root / path, out_dir / path)
+        (out_dir / deployed_as(path)).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(root / path, out_dir / deployed_as(path))
     deployed = [(entry, cfg) for entry, (cfg, _) in zip(entries, documents, strict=True)]
     (out_dir / ATTRIBUTION).write_text(attribution(deployed), encoding="utf-8")
-    return [*files, ATTRIBUTION]
+    return [*(deployed_as(path) for path in files), ATTRIBUTION]

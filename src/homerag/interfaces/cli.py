@@ -41,6 +41,7 @@ BASELINE = Path("configs/experiments/baseline.yaml")
 DOCUMENTS = Path("configs/documents.yaml")
 LEDGER = Path("data/usage/ledger.json")
 SPACE = Path("build/space")
+LOCALHOST = "127.0.0.1"
 
 
 @app.callback()
@@ -168,7 +169,10 @@ def chat(
     documents: Annotated[
         Path, typer.Option(exists=True, dir_okay=False, help="Documents to offer (YAML).")
     ] = DOCUMENTS,
-    port: Annotated[int, typer.Option(help="Port on this machine.")] = 7860,
+    host: Annotated[
+        str, typer.Option(help="Address to listen on: 0.0.0.0 only on a host, behind its proxy.")
+    ] = LOCALHOST,
+    port: Annotated[int, typer.Option(help="Port to listen on.")] = 7860,
     ledger: Annotated[
         Path,
         typer.Option(
@@ -178,7 +182,9 @@ def chat(
         ),
     ] = LEDGER,
 ) -> None:
-    """Open the web chat on this machine: http://127.0.0.1:<port> (calls the Claude API).
+    """Open the web chat: http://127.0.0.1:<port>, this machine only (calls the Claude API).
+
+    On a host, `--host 0.0.0.0` lets the host's proxy reach it (the Space's `app.py`).
 
     Its cost and abuse limits come from the HOMERAG_* variables (ADR 0013): it does not
     start without them."""
@@ -193,9 +199,9 @@ def chat(
         typer.echo(f"ERROR {error}")
         raise typer.Exit(code=1) from error
     typer.echo(ledger_status(ledger, usage.spend.total_usd))
-    typer.echo(f"Chat on http://127.0.0.1:{port} (Ctrl+C to stop)")
+    typer.echo(f"Chat on http://{host}:{port} (Ctrl+C to stop)")
     typer.echo("The models load in the background: the first question waits for them")
-    launch(opened, usage, port)
+    launch(opened, usage, host, port)
 
 
 @app.command("deploy-files")

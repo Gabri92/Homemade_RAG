@@ -270,7 +270,14 @@ def space_project(tmp_path: Path) -> Path:
     reference book's files beside it: its book.json and index, an ePub, an LLM cache.
     Every file is synthetic."""
     root = tmp_path / "project"
-    for path in ("src/homerag/qa.py", "src/homerag/prompts/answer_v1.md", "pyproject.toml"):
+    synthetic = (
+        "src/homerag/qa.py",
+        "src/homerag/prompts/answer_v1.md",
+        "pyproject.toml",
+        "space/README.md",
+        "space/app.py",
+    )
+    for path in synthetic:
         write(root / path, "synthetic")
     write(root / "src/homerag/__pycache__/qa.cpython-312.pyc", "bytecode")
     write(root / "uv.lock", "synthetic")
