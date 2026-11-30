@@ -22,7 +22,7 @@ src/homerag/
     quality.py   #   generic quality report (no expected values): `homerag inspect`
     dump.py      #   format_blocks, format_sections for inspection
   chunking.py    # chunking strategies (functions) + CHUNKERS registry: fixed
-  embedding.py   # device choice, tokenizer offsets, EMBEDDERS + on-disk cache, load_embedder_for
+  embedding.py   # device choice, tokenizer offsets, EMBEDDERS + on-disk cache (written or read-only), load_embedder_for
   index.py       # vector index: build, save, load, ensure_index, open_index (BM25 with 5.3)
   retrieval.py   # RETRIEVERS: dense (then bm25, RRF fusion, rerank in Phase 5); search, format_results
   language.py    # language gate: build_detector, is_english(text, detector, cfg), NOTICE

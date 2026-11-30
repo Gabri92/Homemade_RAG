@@ -3,7 +3,8 @@
 The pieces, in the order the pipeline uses them:
 - `resolve_device`, `token_spans_for`: where the model runs, and its tokenizer for the chunker;
 - `EMBEDDERS`: loaders that return an `Embed` function (texts -> normalized vectors), keeping
-  the loaded model in a closure; `cached` wraps any of them with an on-disk cache;
+  the loaded model in a closure; `cached` wraps any of them with an on-disk cache, written or
+  (for text that must be kept nowhere) only read;
 - `load_embedder_for`: the configured embedder in its cache, the same for chunks and questions.
 
 The only module that imports `sentence_transformers`, `transformers` and `torch`.
@@ -119,20 +120,26 @@ EMBEDDERS: dict[str, Callable[[EmbeddingConfig], Embed]] = {
 CACHE_ROOT = Path("data/cache/embeddings")
 
 
-def cached(embed: Embed, model: str, cache_dir: Path = CACHE_ROOT) -> Embed:
+def cached(embed: Embed, model: str, cache_dir: Path = CACHE_ROOT, store: bool = True) -> Embed:
     """Wrap `embed` with an on-disk cache: one .npy file per (model, text).
 
     Only the texts not seen before reach `embed`. A file is written under a temporary name
-    and then renamed, so an interrupted run never leaves a half-written vector.
+    and then renamed, so an interrupted run never leaves a half-written vector. With
+    `store=False` the cache is only read: a text already on disk is served from it, a new one
+    is embedded and never written. That is for texts that must not be kept, such as the
+    public demo's visitors' questions (ADR 0013).
     """
-    cache_dir.mkdir(parents=True, exist_ok=True)
+    if store:
+        cache_dir.mkdir(parents=True, exist_ok=True)
 
     def embed_with_cache(texts: list[str]) -> Vectors:
         paths = [cache_dir / f"{_digest(model, text)}.npy" for text in texts]
         missing = [i for i, path in enumerate(paths) if not path.exists()]
-        if missing:
-            fresh = embed([texts[i] for i in missing])
-            for i, vector in zip(missing, fresh, strict=True):
+        fresh = (
+            dict(zip(missing, embed([texts[i] for i in missing]), strict=True)) if missing else {}
+        )
+        if store:
+            for i, vector in fresh.items():
                 temporary = paths[i].with_suffix(".tmp.npy")
                 np.save(temporary, vector)
                 os.replace(temporary, paths[i])
@@ -142,7 +149,7 @@ def cached(embed: Embed, model: str, cache_dir: Path = CACHE_ROOT) -> Embed:
         logger.log(level, "embeddings: %d cached, %d computed", cached_count, len(missing))
         if not paths:
             return np.zeros((0, 0), dtype=np.float32)
-        return np.stack([np.load(path) for path in paths])
+        return np.stack([fresh[i] if i in fresh else np.load(path) for i, path in enumerate(paths)])
 
     return embed_with_cache
 

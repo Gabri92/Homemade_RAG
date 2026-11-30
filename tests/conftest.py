@@ -3,6 +3,7 @@
 import json
 from collections.abc import Callable
 from concurrent.futures import Future
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -243,13 +244,15 @@ def chat_document(
     """A loaded document whose suggested and free questions share one fake LLM, unless told
     apart."""
     llm = llm or FakeLLM(reply)
-    return ChatDocument(ENTRY, CHAT_CFG, BOOK, loaded(llm), visitor_llm or llm)
+    return ChatDocument(ENTRY, CHAT_CFG, BOOK, loaded(llm, visitor_llm))
 
 
-def loaded(llm: FakeLLM) -> Future[Resources]:
-    """Resources whose loading has already finished."""
-    future: Future[Resources] = Future()
-    future.set_result(fake_resources(INDEX, llm, CHAT_CFG.language_gate))
+def loaded(llm: FakeLLM, visitor_llm: FakeLLM | None = None) -> Future[tuple[Resources, Resources]]:
+    """A chat document's resources (stored, read-only) whose loading has already finished:
+    `llm` for the suggested questions, `visitor_llm` (or `llm`) for the others, no caches."""
+    stored = fake_resources(INDEX, llm, CHAT_CFG.language_gate)
+    future: Future[tuple[Resources, Resources]] = Future()
+    future.set_result((stored, replace(stored, llm=visitor_llm or llm)))
     return future
 
 
