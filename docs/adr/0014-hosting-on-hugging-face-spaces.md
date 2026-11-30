@@ -1,0 +1,54 @@
+# ADR 0014 — Hosting the demo on Hugging Face Spaces, free CPU tier
+
+- **Date:** 2026-11-30
+- **Status:** accepted
+
+## Context
+Phase 4a, step 6: the web chat (ADR 0011) goes on a public URL, within the cost and abuse limits of ADR 0013. The roadmap left the choice of platform to this step.
+
+What the server has to run:
+- **bge-m3 on CPU, for the question only.** The indexes are built offline (step 2), so the server embeds one short question per answer. The model has about 2.3 GB of weights, so the host needs at least 4 GB of RAM.
+- **The curated documents' files:** each index and `book.json`, a few MB in all.
+- **Gradio**, with the `HOMERAG_*` limits and the demo's API key as secrets.
+
+Measured on the author's machine with the CPU only (2026-11-30, four questions, five rounds each):
+
+| torch threads | Model load | One question embedded (median) |
+|---|---|---|
+| 2 | 2.4 s | 110 ms |
+| 8 | 1.9 s | 68 ms |
+
+Retrieval over a few hundred vectors takes under a millisecond. Generation by the API takes 1.9–3.8 s per answer on average in the exercise-science eval runs. On a CPU host an answer therefore takes about 2–4 s, close to what it takes locally with the GPU: the host needs RAM, not a GPU.
+
+Platforms compared. Prices are from the providers' pages and third-party summaries read on 2026-11-30. They are approximate and must be checked before paying for anything.
+
+| | RAM | Cost per month | Persistent disk | Notes |
+|---|---|---|---|---|
+| Hugging Face Spaces, CPU basic | 16 GB, 2 vCPU | free | no (paid add-on) | Gradio SDK built in; sleeps after 48 h with no visit |
+| Hugging Face Spaces, CPU upgrade | more | about $22 | no (paid add-on) | does not sleep |
+| Fly.io, shared-cpu-4x | 4 GB | about $27, plus the volume | yes, about $0.15/GB | Docker; no free tier |
+| Render | 4 GB | about $85, plus the disk | yes, paid instances only | |
+| Railway | usage-based | about $40 for the RAM alone | yes | figures from third parties |
+
+## Decision
+- **Hugging Face Spaces, free CPU basic hardware, Gradio SDK.** It costs nothing, has four times the RAM the model needs, and runs Gradio natively.
+- **No persistent storage at first.** The usage ledger (`HOMERAG_LEDGER`) lives on the Space's ephemeral disk. It still enforces the daily budget between restarts, and `homerag chat` prints the total spent so far when it starts, so a reset shows in the Space's logs. The **total** cap is the spending limit on the `homerag-demo` key in the Anthropic console ($10 a month), the fallback that ADR 0013 foresaw. Paid storage is added if traffic makes a reset costly.
+- **Secrets only in the Space's settings:** `ANTHROPIC_API_KEY` (the `homerag-demo` key) and the `HOMERAG_*` limits. Nothing about them is committed.
+- **Only openly licensed files are deployed.** The Space receives the code, `configs/`, and each curated document's `book.json` and index. A check on the list of deployed files refuses anything from the reference book: its `data/` folders, the `data/cache/llm/` answers, and `*.epub`/`*.pdf`. The extracted text is published with the attribution of ADR 0010.
+- **Cold start kept short before it is optimized further:**
+  - bge-m3 is downloaded when the Space is built (`preload_from_hub` in the Space's README), not each time it wakes;
+  - the page opens at once, and the model loads in the background, so only the first question waits;
+  - the real cold start is measured once the Space is online, before anything else is tried.
+- **The visitor's address comes from the proxy.** Behind Hugging Face's proxy every request comes from the proxy's address, so the per-visitor limits read the client address from the forwarding header that the proxy sets (ADR 0013, Consequences).
+
+## Alternatives considered
+- **Hugging Face Spaces with persistent storage from the start** (reported at about $5 a month for 20 GB; the offer seems to be moving to storage buckets): the total budget would survive restarts. It is not needed while the console limit caps the total, and the console limit is needed anyway.
+- **Hugging Face CPU upgrade, or Fly.io with an always-on machine:** no sleep and no cold start. The cost is about $22–27 a month, paid even when nobody uses the demo, which is more than the demo's whole question budget.
+- **Render, Railway:** more expensive for 4 GB of RAM, with nothing the Space lacks for this use.
+- **An embedding API or a quantized bge-m3**, so the host needs less RAM and starts faster: either one changes the vectors, so it is an experiment on the golden set (CLAUDE.md rule 2), and maybe a new dependency. To be tried only if the measured cold start calls for it.
+
+## Consequences
+- The first visitor after 48 hours without visits waits for the Space to wake. The wait is estimated at under a minute with the model in the image, and it is measured after deployment.
+- A restart (sleep, new secrets, a new version) resets the ledger, so the total budget in the app starts again from zero. The console's monthly limit still holds, and the daily budget limits each day.
+- Hugging Face sees the visitors' requests, as any host would. The privacy notice names it, together with the 30-day retention of the API data.
+- Still to build for step 6: the Space's entry point and README, the list of deployed files and its check, the forwarded client address, and the background model load. Each comes as its own change.

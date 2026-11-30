@@ -14,6 +14,7 @@
 | Extraction | `ebooklib` + `beautifulsoup4` (ePub), `pymupdf` (PDF) |
 | CLI | `typer` |
 | Web chat | `gradio` (local; ADR 0011) |
+| Hosting (demo) | Hugging Face Spaces, free CPU tier (ADR 0014; being set up) |
 | Tests | `pytest` |
 | Quality | `ruff` (lint + format), `mypy --strict`, `pre-commit` |
 

@@ -97,6 +97,8 @@ It is split in two. Most of the risk of a public demo comes from files sent by s
    - **the usage ledger lives on a persistent disk** (`data/usage/ledger.json`). On a host whose disk is wiped at each restart, the total budget would start again from zero. If the platform offers no persistent storage, the console spending limit on the demo's key is the only total cap.
      > Done on the code side: the path comes from `--ledger` or `HOMERAG_LEDGER`, and the chat prints the total spent so far when it starts, so a reset shows in the host's logs. Choosing the persistent disk belongs to the platform choice.
 
+   > Status: platform chosen, Hugging Face Spaces on the free CPU tier (ADR 0014). There is no persistent disk at first, and the console's spending limit is the total cap. Still to build: the Space's entry point and README with the model preloaded, the list of deployed files and its check (nothing from the reference book), the visitor's address from the proxy's header, and the model loaded in the background so the page opens at once. Then measure the real cold start.
+
 Also in the web chat before the public link: **streaming answers**, so the first words appear while the rest is generated (moved up from Phase 8: a visitor waits several seconds for a whole answer).
 
 In local use (the author, on the reference book) a 👍/👎 button saves the interaction as material for new golden set questions.
