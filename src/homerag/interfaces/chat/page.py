@@ -28,18 +28,25 @@ WARMING_UP = "The demo is starting up: this first answer takes a little longer."
 # Narrower than this, Gradio stacks the two columns: the source panel goes under the chat.
 NARROW_PX = 720
 
-# The page fills the window and never scrolls (Blocks(fill_height=True) makes it a flex
-# column): in each column only the chat and the source panel grow, the menu, the question
-# box and the source list keep their size, and long text scrolls inside the chat or the
-# panel. Gradio gives every child of an equal-height row's column a share of the free space,
-# hence the reset to `flex: 0 0 auto`. On a narrow screen the columns are stacked: the page
-# scrolls: the chat column (header included) fills the window, the panel under it most of it.
+# The chat never gets shorter than this; its box adds room for the question box under it,
+# so in a short window the page scrolls instead of the question box being cut off.
+CHAT_MIN_PX = 200
+QUESTION_BOX_PX = 80
+
+# The page fills the window and scrolls only when it is too short for the chat
+# (Blocks(fill_height=True) makes it a flex column): in each column only the chat and the
+# source panel grow, the menu, the question box and the source list keep their size, and long
+# text scrolls inside the chat or the panel. Gradio gives every child of an equal-height row's
+# column a share of the free space, hence the reset to `flex: 0 0 auto`. On a narrow screen
+# the columns are stacked: the page scrolls: the chat column (header included) fills the
+# window, the panel under it most of it.
 CSS = f"""
 #chat-column > *, #source-column > * {{ flex: 0 0 auto !important; }}
 #chat-column > #chat-box, #source-column > #panel {{ flex: 1 1 0 !important; min-height: 0; }}
+#chat-column > #chat-box {{ min-height: {CHAT_MIN_PX + QUESTION_BOX_PX}px !important; }}
 #chat-box, #chat-box > .styler {{ display: flex !important; flex-direction: column;
   flex: 1 1 0; min-height: 0; }}
-#chat-box #chat {{ flex: 1 1 0 !important; min-height: 200px; height: auto !important;
+#chat-box #chat {{ flex: 1 1 0 !important; min-height: {CHAT_MIN_PX}px; height: auto !important;
   border: none !important; }}
 /* The question box keeps its height (a flex child may shrink and clip the send button),
    with room around the text and the button. */
