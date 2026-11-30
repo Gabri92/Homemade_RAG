@@ -7,6 +7,7 @@ be checked at two depths: in the chat, the cited chunk opens in place (what the 
 in the source panel, the whole section is shown with that chunk marked.
 """
 
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -19,12 +20,19 @@ from gradio.components.chatbot import ExampleMessage
 from homerag.config import DocumentEntry, ExperimentConfig, Settings, load_experiment
 from homerag.ingest import load_book
 from homerag.limits import UsageLedger
+from homerag.llm import LLMUnavailableError
 from homerag.models import Answer, Book, Passage
 from homerag.qa import Resources, answer, format_citation, format_usage, load_resources, passages
 
 # Gradio's chat history: a list of message dicts ({"role", "content", "metadata"}), as the
 # browser sends it back. Its shape is Gradio's, so it is not typed further here.
 History = list[dict[str, Any]]
+
+logger = logging.getLogger(__name__)
+
+# The API did not answer (down, out of credit, over the console's spend limit): the reader
+# learns it is not their question's fault, with no detail of the account.
+UNAVAILABLE = "The demo cannot answer right now. Please try again later."
 
 EMPTY_PANEL = (
     '<div class="source-empty">Ask a question: the sections the answer cites open here, '
@@ -128,7 +136,15 @@ def respond(
             {"role": "assistant", "content": refusal.message},
         ]
         return [*history, *refused], [], {}
-    result = answer(question, document.resources, document.cfg)
+    try:
+        result = answer(question, document.resources, document.cfg)
+    except LLMUnavailableError:
+        logger.exception("no answer for a chat question")
+        unavailable = [
+            {"role": "user", "content": question},
+            {"role": "assistant", "content": UNAVAILABLE},
+        ]
+        return [*history, *unavailable], [], {}
     paid = result.usage.cost_usd if result.usage and not result.usage.cached else 0.0
     ledger.record(paid, now)
     panels = {

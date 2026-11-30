@@ -22,6 +22,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 - Web chat layout follows the screen. Chat and source panel take their height from the window, so the question box stays in view. On a phone the header shrinks, the panel goes under the chat, and picking a source scrolls the page to it.
 
 ### Fixed
+- Web chat: when the Claude API cannot answer (down, out of credit, over the console spend limit), the visitor reads "The demo cannot answer right now. Please try again later." instead of a generic error, and the question costs nothing. `llm.py` turns API errors into `LLMUnavailableError`, which `homerag ask` also reports as an error line.
+- Web chat: the time until daily limits reset reads "in 2 h" on the hour, not "in 2 h 0 min".
 - Web chat: the question box keeps its height when the window is short (it could shrink and clip the send button), with room around the text and the button centered.
 - Web chat: the chat and the question box share one box, and the document menu has its own box under it (they were merged into one form).
 - Web chat fits the window with no page scroll, at any size: the page is a flex layout (`fill_height`) where only the chat and the source panel grow, and long text scrolls inside them instead of fixed pixel offsets. The document header moves to the top of the chat column, so on a phone the header, menu, chat and question box fit one screen, and on a wide screen the source panel starts at the top.

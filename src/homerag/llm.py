@@ -2,7 +2,8 @@
 
 An `LLM` is a function from an `LLMRequest` to a `Completion`. `anthropic_llm` builds the real
 one; `cached` wraps any LLM with an on-disk cache; tests pass a fake function instead.
-- Retries: the SDK retries connection errors, 429 and 5xx with backoff.
+- Retries: the SDK retries connection errors, 429 and 5xx with backoff; an error that
+  survives them becomes `LLMUnavailableError`.
 - Reproducibility: the API no longer accepts `temperature`, so a repeated request is served
   from the cache (key = the whole request) and is never paid twice.
 - Cost and latency: tokens from the response times `PRICES`, and the call's duration; both
@@ -92,6 +93,13 @@ def cost_usd(model: str, input_tokens: int, output_tokens: int) -> float:
     return (input_tokens * price_in + output_tokens * price_out) / 1_000_000
 
 
+class LLMUnavailableError(RuntimeError):
+    """The API could not answer: down, rate-limited, out of credit or over the spend limit.
+
+    Its own type so a caller can tell the reader "try again later" without importing
+    `anthropic`."""
+
+
 def anthropic_llm(api_key: SecretStr) -> LLM:
     """The real LLM. Building it makes no call; each request is one Messages API call."""
     client = anthropic.Anthropic(api_key=api_key.get_secret_value())
@@ -102,15 +110,18 @@ def anthropic_llm(api_key: SecretStr) -> LLM:
         if request.output_schema is not None:
             output_config["format"] = {"type": "json_schema", "schema": request.output_schema}
         start = time.perf_counter()
-        response = client.beta.messages.create(
-            model=request.model,
-            max_tokens=request.max_tokens,
-            system=request.system,
-            messages=[{"role": "user", "content": request.user}],
-            output_config=output_config,
-            betas=[_FALLBACK_BETA] if fallback else anthropic.omit,
-            fallbacks="default" if fallback else anthropic.omit,
-        )
+        try:
+            response = client.beta.messages.create(
+                model=request.model,
+                max_tokens=request.max_tokens,
+                system=request.system,
+                messages=[{"role": "user", "content": request.user}],
+                output_config=output_config,
+                betas=[_FALLBACK_BETA] if fallback else anthropic.omit,
+                fallbacks="default" if fallback else anthropic.omit,
+            )
+        except anthropic.APIError as error:  # after the SDK's own retries
+            raise LLMUnavailableError(f"the Claude API did not answer: {error}") from error
         text = "".join(block.text for block in response.content if block.type == "text")
         usage = _usage(
             response.model,

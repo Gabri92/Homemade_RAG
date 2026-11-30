@@ -89,8 +89,8 @@ def reopens(now: datetime) -> str:
     """When daily limits reset, in words: at 00:00 UTC, and how long from now."""
     midnight = datetime.combine(now.date() + timedelta(days=1), time(), tzinfo=UTC)
     minutes = int((midnight - now).total_seconds() // 60)
-    hours, rest = divmod(minutes, 60)
-    wait = f"{hours} h {rest} min" if hours else f"{max(rest, 1)} min"
+    hours, rest = divmod(max(minutes, 1), 60)
+    wait = " ".join([f"{hours} h"] * bool(hours) + [f"{rest} min"] * bool(rest))
     return f"at 00:00 UTC (in {wait})"
 
 

@@ -24,6 +24,7 @@ from homerag.ingest import (
     save_book,
 )
 from homerag.limits import UsageLedger
+from homerag.llm import LLMUnavailableError
 from homerag.qa import answer, format_answer, load_resources
 from homerag.retrieval import format_results, search
 
@@ -154,7 +155,7 @@ def ask(
         cfg = load_experiment(config)
         resources = load_resources(cfg, load_settings())
         result = answer(question, resources, cfg)
-    except (ValueError, OSError) as error:  # bad config, missing index or API key
+    except (ValueError, OSError, LLMUnavailableError) as error:  # bad config, index, key, API down
         typer.echo(f"ERROR {error}")
         raise typer.Exit(code=1) from error
     typer.echo(format_answer(result), nl=False)
