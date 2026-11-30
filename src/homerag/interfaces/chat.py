@@ -7,11 +7,14 @@ are the author's text and stay cached, so asking one again costs nothing. Before
 `limits.UsageLedger` says whether the demo's budget and the visitor's limits allow the
 question (ADR 0013). Each citation can
 be checked at two depths: in the chat, the cited chunk opens in place (what the model read);
-in the source panel, the whole section is shown with that chunk marked.
+in the source panel, the whole section is shown with that chunk marked. The page opens before
+the embedding model has loaded: only the first question waits for it (ADR 0014).
 """
 
 import logging
+import time
 from collections.abc import Sequence
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from html import escape
@@ -21,11 +24,12 @@ import gradio as gr
 from gradio.components.chatbot import ExampleMessage
 
 from homerag.config import DocumentEntry, ExperimentConfig, Settings, load_experiment
+from homerag.index import VectorIndex, open_index
 from homerag.ingest import load_book
 from homerag.limits import UsageLedger
-from homerag.llm import LLMUnavailableError, anthropic_llm, cached
+from homerag.llm import LLM, LLMUnavailableError, anthropic_llm, cached
 from homerag.models import Answer, Book, Passage
-from homerag.qa import Resources, answer, format_citation, format_usage, load_resources, passages
+from homerag.qa import Resources, answer, format_citation, format_usage, load_models, passages
 
 # Gradio's chat history: a list of message dicts ({"role", "content", "metadata"}), as the
 # browser sends it back. Its shape is Gradio's, so it is not typed further here.
@@ -36,6 +40,9 @@ logger = logging.getLogger(__name__)
 # The API did not answer (down, out of credit, over the console's spend limit): the reader
 # learns it is not their question's fault, with no detail of the account.
 UNAVAILABLE = "The demo cannot answer right now. Please try again later."
+
+# Shown while the first question waits for the models (after a restart or the host's sleep).
+WARMING_UP = "The demo is starting up: this first answer takes a little longer."
 
 EMPTY_PANEL = (
     '<div class="source-empty">Ask a question: the sections the answer cites open here, '
@@ -100,41 +107,63 @@ SCROLL_TO_PANEL = f"""() => {{
 
 @dataclass(frozen=True, slots=True)
 class ChatDocument:
-    """A document ready to chat with: what the reader is told, and what answering needs.
+    """A document to chat with: what the reader is told, and what answering needs.
 
-    `resources` answer the suggested questions and cache their answers; `visitor_resources`
-    answer every other question with the same index and models, and an LLM cache that is
-    read but never written."""
+    `resources` may still be loading when the page opens; the first question waits for them.
+    They answer the suggested questions and cache their answers. Every other question gets
+    the same index and models with `visitor_llm`, whose cache is read but never written."""
 
     entry: DocumentEntry
     cfg: ExperimentConfig
-    resources: Resources
     book: Book
-    visitor_resources: Resources
+    resources: Future[Resources]
+    visitor_llm: LLM
+
+    def ready(self) -> bool:
+        """Whether a question can be answered without waiting for the models."""
+        return self.resources.done()
 
     def resources_for(self, question: str) -> Resources:
-        """The cached resources for a suggested question, the uncached ones for any other.
+        """The cached resources for a suggested question, the uncached ones for any other;
+        until the models have loaded, this waits for them.
 
         Decided on the text, not on how it was sent, so a crafted request cannot get a
         visitor's question stored."""
+        resources = self.resources.result()
         if question in self.entry.suggested_questions:
-            return self.resources
-        return self.visitor_resources
+            return resources
+        return replace(resources, llm=self.visitor_llm)
 
 
 def open_documents(entries: Sequence[DocumentEntry], settings: Settings) -> list[ChatDocument]:
-    """Load every document's index, models and book once, before the page opens."""
+    """Open every document's config, index and book now, so a missing file stops the start,
+    and load the models in the background, one document after the other, so the page opens
+    at once."""
+    loader = ThreadPoolExecutor(max_workers=1, thread_name_prefix="load-models")
     documents = []
     for entry in entries:
         cfg = load_experiment(entry.config)
-        resources = load_resources(cfg, settings)
+        index = open_index(cfg)
+        resources = loader.submit(load_logged, entry.title, index, cfg, settings)
         not_stored = cached(anthropic_llm(settings.anthropic_api_key), store=False)
-        documents.append(
-            ChatDocument(
-                entry, cfg, resources, load_book(cfg.document), replace(resources, llm=not_stored)
-            )
-        )
+        documents.append(ChatDocument(entry, cfg, load_book(cfg.document), resources, not_stored))
+    loader.shutdown(wait=False)  # the loads already submitted still run
     return documents
+
+
+def load_logged(
+    title: str, index: VectorIndex, cfg: ExperimentConfig, settings: Settings
+) -> Resources:
+    """Load one document's models and log how long it took (the models' part of a cold
+    start), or why it failed: nobody may ask a question to bring the error up."""
+    start = time.perf_counter()
+    try:
+        resources = load_models(index, cfg, settings)
+    except Exception:
+        logger.exception("Models for %s failed to load", title)
+        raise
+    logger.info("Models for %s ready in %.1f s", title, time.perf_counter() - start)
+    return resources
 
 
 def respond(
@@ -278,7 +307,10 @@ def build_app(documents: Sequence[ChatDocument], ledger: UsageLedger) -> gr.Bloc
             question: str, history: History, title: str, request: gr.Request
         ) -> tuple[Any, ...]:
             ip = request.client.host if request.client else "unknown"
-            history, labels, found = respond(question, history, by_title[title], ledger, ip)
+            document = by_title[title]
+            if not document.ready():
+                gr.Info(WARMING_UP)
+            history, labels, found = respond(question, history, document, ledger, ip)
             first_label = labels[0] if labels else None
             shown = found[first_label] if first_label else EMPTY_PANEL
             return history, gr.Radio(labels, value=first_label), shown, found, ""

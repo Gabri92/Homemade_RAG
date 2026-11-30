@@ -40,7 +40,12 @@ class Resources:
 
 def load_resources(cfg: ExperimentConfig, settings: Settings) -> Resources:
     """Open the index (first: a missing index fails before any model loads), then the rest."""
-    index = open_index(cfg)
+    return load_models(open_index(cfg), cfg, settings)
+
+
+def load_models(index: VectorIndex, cfg: ExperimentConfig, settings: Settings) -> Resources:
+    """The resources around an index already opened: the slow part, the embedding model takes
+    seconds to load, so a caller may open the index first and run this in the background."""
     return Resources(
         index,
         load_embedder_for(cfg.embedding),
