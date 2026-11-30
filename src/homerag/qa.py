@@ -8,12 +8,13 @@ text, so a citation always points at a real section (ADR 0007).
 
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from html import escape
 
 from homerag.chunking import BLOCK_SEPARATOR, section_text
 from homerag.config import ExperimentConfig, Settings
-from homerag.embedding import Embed, load_embedder_for
+from homerag.embedding import EMBEDDERS, Embed
+from homerag.embedding import cached as cached_embed
 from homerag.index import VectorIndex, open_index
 from homerag.language import NOTICE, Detector, build_detector, is_english
 from homerag.llm import LLM, LLMRequest, anthropic_llm, cached, load_prompt
@@ -40,18 +41,42 @@ class Resources:
 
 def load_resources(cfg: ExperimentConfig, settings: Settings) -> Resources:
     """Open the index (first: a missing index fails before any model loads), then the rest."""
-    return load_models(open_index(cfg), cfg, settings)
+    stored, _ = load_models(open_index(cfg), cfg, settings)
+    return stored
 
 
-def load_models(index: VectorIndex, cfg: ExperimentConfig, settings: Settings) -> Resources:
+def load_models(
+    index: VectorIndex, cfg: ExperimentConfig, settings: Settings
+) -> tuple[Resources, Resources]:
     """The resources around an index already opened: the slow part, the embedding model takes
-    seconds to load, so a caller may open the index first and run this in the background."""
-    return Resources(
+    seconds to load, so a caller may open the index first and run this in the background.
+
+    Two views of the same models (see `with_caches`): one writes the on-disk caches, the other
+    only reads them."""
+    embed = EMBEDDERS[cfg.embedding.strategy](cfg.embedding)
+    return with_caches(index, cfg, embed, anthropic_llm(settings.anthropic_api_key))
+
+
+def with_caches(
+    index: VectorIndex, cfg: ExperimentConfig, embed: Embed, llm: LLM
+) -> tuple[Resources, Resources]:
+    """`embed` and `llm` behind their on-disk caches, twice: (stored, read_only).
+
+    `stored` writes every new embedding and answer to disk. `read_only` serves what is already
+    there and writes nothing, for questions that must be kept nowhere, such as the public
+    demo's visitors' questions (ADR 0013). Both share the models and the language detector."""
+    stored = Resources(
         index,
-        load_embedder_for(cfg.embedding),
+        cached_embed(embed, cfg.embedding.model),
         build_detector(cfg.language_gate),
-        cached(anthropic_llm(settings.anthropic_api_key)),
+        cached(llm),
     )
+    read_only = replace(
+        stored,
+        embed=cached_embed(embed, cfg.embedding.model, store=False),
+        llm=cached(llm, store=False),
+    )
+    return stored, read_only
 
 
 def answer(question: str, resources: Resources, cfg: ExperimentConfig) -> Answer:

@@ -63,3 +63,15 @@ def test_cache_keeps_models_apart(tmp_path: Path) -> None:
     cached(counting, "model-b", tmp_path)(["same text"])
 
     assert counting.seen == ["same text", "same text"]
+
+
+def test_a_read_only_cache_serves_stored_texts_and_writes_none(tmp_path: Path) -> None:
+    counting = CountingEmbed()
+    cached(counting, "model-a", tmp_path)(["stored"])
+    read_only = cached(counting, "model-a", tmp_path, store=False)
+
+    vectors = read_only(["stored", "new"])
+
+    assert counting.seen == ["stored", "new"]  # "stored" came from disk the second time
+    assert vectors.shape == (2, fake_embed(["x"]).shape[1])
+    assert len(list(tmp_path.glob("*.npy"))) == 1
