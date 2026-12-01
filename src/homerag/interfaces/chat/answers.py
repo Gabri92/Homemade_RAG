@@ -126,7 +126,7 @@ def header(entry: DocumentEntry) -> str:
 
 
 def privacy_note(privacy_url: str | None) -> str:
-    """The line under the question box: no personal data, and a link to the privacy notice
+    """The line at the bottom of the page: no personal data, and a link to the privacy notice
     when the page has one (the Space's README; none on this machine)."""
     note = "Please do not enter personal or health data."
     if privacy_url:
