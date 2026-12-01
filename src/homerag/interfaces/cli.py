@@ -181,6 +181,10 @@ def chat(
             help="The demo's spend (JSON), kept across restarts: on a host, a persistent disk.",
         ),
     ] = LEDGER,
+    privacy_url: Annotated[
+        str | None,
+        typer.Option(help="Link to the privacy notice, shown under the question box (a host)."),
+    ] = None,
 ) -> None:
     """Open the web chat: http://127.0.0.1:<port>, this machine only (calls the Claude API).
 
@@ -201,7 +205,7 @@ def chat(
     typer.echo(ledger_status(ledger, usage.spend.total_usd))
     typer.echo(f"Chat on http://{host}:{port} (Ctrl+C to stop)")
     typer.echo("The models load in the background: the first question waits for them")
-    launch(opened, usage, host, port)
+    launch(opened, usage, host, port, privacy_url)
 
 
 @app.command("deploy-files")

@@ -5,6 +5,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+### Added
+- Privacy notice for the public demo, in the Space's README (section "Privacy"). It names the controller and a contact, says what is processed, why and for how long, where the data goes (Anthropic and Hugging Face, in the US) and the visitor's rights. Under the question box the chat now asks visitors not to enter personal or health data, with a link to the notice. The link comes from `homerag chat --privacy-url`, which the Space's `app.py` builds from `SPACE_ID`; on this machine there is no link.
+
 ## [0.6.1] - 2026-11-30
 
 ### Fixed

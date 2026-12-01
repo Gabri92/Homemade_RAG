@@ -10,6 +10,7 @@ never needs the GPU (bge-m3 embeds the question on the CPU, the API answers), so
 that is never called: no visitor's GPU quota is spent (ADR 0014, update).
 """
 
+import os
 import sys
 from pathlib import Path
 
@@ -29,5 +30,13 @@ if spaces is not None:
         """Declared only so ZeroGPU starts the app; never called."""
 
 
+# The privacy notice is the Space's README, section "Privacy"; Hugging Face sets SPACE_ID.
+SPACE_ID = os.environ.get("SPACE_ID")
+PRIVACY = (
+    []
+    if SPACE_ID is None
+    else ["--privacy-url", f"https://huggingface.co/spaces/{SPACE_ID}/blob/main/README.md#privacy"]
+)
+
 if __name__ == "__main__":
-    app(["chat", "--host", "0.0.0.0"])
+    app(["chat", "--host", "0.0.0.0", *PRIVACY])

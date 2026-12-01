@@ -51,6 +51,7 @@ Answers are cached in `data/cache/llm/` (one JSON per request): asking the same 
 | `uv run homerag chat --host 0.0.0.0` | Same, reachable from other machines: only on a host, behind its proxy (the Space's `app.py` does this). On your own machine keep the default, 127.0.0.1 |
 | `uv run homerag chat --documents <file>.yaml` | Same, with another list of documents (title, author, license, URL, experiment config) |
 | `uv run homerag chat --ledger <file>.json` | Same, keeping the demo's spend in another file (default `data/usage/ledger.json`; or the `HOMERAG_LEDGER` environment variable, read from the environment only, not from `.env`). On a host it must be on a persistent disk. At start the chat prints the total spent so far: back at zero after a restart means the file was lost |
+| `uv run homerag chat --privacy-url <url>` | Same, with a link to the privacy notice under the question box, next to the line asking visitors not to enter personal or health data. The Space's `app.py` passes its README's "Privacy" section; on your own machine there is no link |
 
 The page opens at once; bge-m3 loads in the background (about 20 s with a GPU), and only a question asked before it is ready waits for it. Each question is answered on its own: follow-ups are not rewritten yet.
 
