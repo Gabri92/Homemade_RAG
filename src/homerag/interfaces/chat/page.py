@@ -13,7 +13,14 @@ from gradio.components.chatbot import ExampleMessage
 
 from homerag.config import DocumentEntry
 from homerag.demo.limits import UsageLedger, visitor_address
-from homerag.interfaces.chat.answers import EMPTY_PANEL, History, header, pick_source, respond
+from homerag.interfaces.chat.answers import (
+    EMPTY_PANEL,
+    History,
+    header,
+    pick_source,
+    privacy_note,
+    respond,
+)
 from homerag.interfaces.chat.documents import ChatDocument
 
 logger = logging.getLogger(__name__)
@@ -66,6 +73,7 @@ CSS = f"""
 #question textarea {{ min-height: 36px; padding-top: 8px !important;
   padding-bottom: 8px !important; }}
 #question .submit-button {{ flex: 0 0 auto; width: 36px; height: 36px; }}
+#privacy-note {{ font-size: 0.85em; opacity: 0.75; padding: 0 4px; }}
 /* Inside a group Gradio resets its children's borders: give the suggestions theirs back. */
 #chat-box .example {{ border: 1px solid var(--border-color-primary) !important; }}
 #panel, #panel > .html-container, #panel .prose {{ display: flex !important;
@@ -103,7 +111,9 @@ def suggestions(entry: DocumentEntry) -> list[ExampleMessage]:
     return [{"text": question} for question in entry.suggested_questions]
 
 
-def build_app(documents: Sequence[ChatDocument], ledger: UsageLedger) -> gr.Blocks:
+def build_app(
+    documents: Sequence[ChatDocument], ledger: UsageLedger, privacy_url: str | None = None
+) -> gr.Blocks:
     """The page: document, chat and menu on the left, the cited section on the right.
 
     Every event is private (no API docs, not callable by Gradio's client libraries), and the
@@ -132,6 +142,7 @@ def build_app(documents: Sequence[ChatDocument], ledger: UsageLedger) -> gr.Bloc
                         submit_btn=True,
                         elem_id="question",
                     )
+                gr.HTML(privacy_note(privacy_url), elem_id="privacy-note")
                 menu = gr.Dropdown(list(by_title), value=first.entry.title, label="Document")
             with gr.Column(scale=2, min_width=300, elem_id="source-column"):
                 sources = gr.Radio([], label="Sources of the last answer", elem_id="sources")
@@ -184,10 +195,16 @@ def build_app(documents: Sequence[ChatDocument], ledger: UsageLedger) -> gr.Bloc
     return app
 
 
-def launch(documents: Sequence[ChatDocument], ledger: UsageLedger, host: str, port: int) -> None:
+def launch(
+    documents: Sequence[ChatDocument],
+    ledger: UsageLedger,
+    host: str,
+    port: int,
+    privacy_url: str | None = None,
+) -> None:
     """Serve the chat on `host` (127.0.0.1: this machine only; 0.0.0.0 on a host, behind its
     proxy), with no public link of Gradio's own, until Ctrl+C."""
-    build_app(documents, ledger).launch(
+    build_app(documents, ledger, privacy_url).launch(
         server_name=host,
         server_port=port,
         share=False,

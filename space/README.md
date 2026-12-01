@@ -29,9 +29,25 @@ The code, the method and the evaluation are on GitHub: [Gabri92/Homemade_RAG](ht
 
 *[Introduction to Exercise Science for Fitness Professionals](https://mhcc.pressbooks.pub/hpe172)*, by Amanda Shelton (ed.), MHCC Library Press, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its text was extracted, split into sections and chunks, and embedded for search; images are not included. The authors and the publisher do not endorse this demo or its answers. Details: `ATTRIBUTION.md`.
 
-## Limits and privacy
+## Limits
 
 - Questions and answers are in English only.
 - Answers come from the document only and are not medical advice.
 - Every question is paid by the author, so the demo has a daily budget and a number of questions per visitor per day. When a limit is reached, the page says so.
-- Your questions are sent to the Anthropic API to be answered and are not stored by the demo: no question text, and no IP address (visitors are counted under a hash that changes every day). Hugging Face, which hosts the page, and Anthropic, which generates the answers, process the requests under their own terms; Anthropic keeps API data for up to 30 days.
+
+## Privacy
+
+**Who is responsible.** Gabriele Baldi runs this demo as a personal project and is the controller of the data it processes. Contact: gabriele.baldi.92@gmail.com.
+
+**What is processed, why, and for how long.**
+- *Your question*, to answer it: it is sent to the Anthropic API, which generates the answer, and is not stored by the demo (no logs, no cache). Anthropic keeps API data for up to 30 days under its own terms.
+- *Your IP address*, to apply the per-visitor limits and prevent abuse (legitimate interest). It is kept only in memory, as a hash with a random key that changes every day and is never written, so visitors cannot be recognised from one day to the next.
+- *Hugging Face*, which hosts the page, may record IP addresses in its own technical logs under its privacy policy.
+
+**Please do not enter personal or health data** in your questions: the demo does not need them.
+
+**Where the data goes.** Anthropic and Hugging Face are based in the United States. The transfer relies on the safeguards in their terms, such as the EU-U.S. Data Privacy Framework or the European Commission's Standard Contractual Clauses.
+
+**Your rights.** You can ask for access, deletion, or object to the processing by writing to the contact above. You can also lodge a complaint with your data protection authority (in Italy, the [Garante per la protezione dei dati personali](https://www.garanteprivacy.it)).
+
+The demo sets no tracking cookies and uses no analytics.

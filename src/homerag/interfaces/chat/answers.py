@@ -125,6 +125,15 @@ def header(entry: DocumentEntry) -> str:
     )
 
 
+def privacy_note(privacy_url: str | None) -> str:
+    """The line under the question box: no personal data, and a link to the privacy notice
+    when the page has one (the Space's README; none on this machine)."""
+    note = "Please do not enter personal or health data."
+    if privacy_url:
+        note += f' <a href="{escape(privacy_url)}" target="_blank" rel="noopener">Privacy</a>'
+    return note
+
+
 def pick_source(label: str | None, panels: dict[str, str]) -> str:
     """The panel of the source the reader picked, or the empty panel."""
     return panels.get(label or "", EMPTY_PANEL)

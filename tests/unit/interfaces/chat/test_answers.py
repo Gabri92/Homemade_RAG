@@ -3,7 +3,14 @@
 import pytest
 
 from homerag.demo.limits import UsageLedger
-from homerag.interfaces.chat.answers import UNAVAILABLE, History, header, respond, source_panel
+from homerag.interfaces.chat.answers import (
+    UNAVAILABLE,
+    History,
+    header,
+    privacy_note,
+    respond,
+    source_panel,
+)
 from homerag.interfaces.chat.documents import ChatDocument
 from homerag.llm import Completion, LLMRequest, LLMUnavailableError
 from homerag.models import Citation, Passage
@@ -95,3 +102,13 @@ def test_panel_escapes_the_text_and_links_the_book_and_license() -> None:
 
 def test_header_links_the_book_online() -> None:
     assert "[Read the book online](https://example.org/book)" in header(ENTRY)
+
+
+def test_privacy_note_links_the_notice_when_there_is_one() -> None:
+    note = privacy_note("https://example.org/readme#privacy")
+    assert "personal or health data" in note
+    assert 'href="https://example.org/readme#privacy" target="_blank"' in note
+
+
+def test_privacy_note_without_a_notice_only_warns() -> None:
+    assert "href" not in privacy_note(None)
