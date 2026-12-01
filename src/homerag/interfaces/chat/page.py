@@ -73,7 +73,8 @@ CSS = f"""
 #question textarea {{ min-height: 36px; padding-top: 8px !important;
   padding-bottom: 8px !important; }}
 #question .submit-button {{ flex: 0 0 auto; width: 36px; height: 36px; }}
-#privacy-note {{ font-size: 0.85em; opacity: 0.75; padding: 0 4px; }}
+#privacy-note {{ flex: 0 0 auto !important; font-size: 0.8em; opacity: 0.7;
+  text-align: center; }}
 /* Inside a group Gradio resets its children's borders: give the suggestions theirs back. */
 #chat-box .example {{ border: 1px solid var(--border-color-primary) !important; }}
 #panel, #panel > .html-container, #panel .prose {{ display: flex !important;
@@ -142,11 +143,12 @@ def build_app(
                         submit_btn=True,
                         elem_id="question",
                     )
-                gr.HTML(privacy_note(privacy_url), elem_id="privacy-note")
                 menu = gr.Dropdown(list(by_title), value=first.entry.title, label="Document")
             with gr.Column(scale=2, min_width=300, elem_id="source-column"):
                 sources = gr.Radio([], label="Sources of the last answer", elem_id="sources")
                 panel = gr.HTML(EMPTY_PANEL, elem_id="panel")
+        # Under both columns, so it stays at the bottom also when they are stacked.
+        gr.HTML(privacy_note(privacy_url), elem_id="privacy-note")
         panels = gr.State({})
 
         hops_seen: set[int] = set()

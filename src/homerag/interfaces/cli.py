@@ -183,7 +183,7 @@ def chat(
     ] = LEDGER,
     privacy_url: Annotated[
         str | None,
-        typer.Option(help="Link to the privacy notice, shown under the question box (a host)."),
+        typer.Option(help="Link to the privacy notice, shown at the bottom of the page (a host)."),
     ] = None,
 ) -> None:
     """Open the web chat: http://127.0.0.1:<port>, this machine only (calls the Claude API).
