@@ -3,7 +3,13 @@ from typing import get_args
 
 import pytest
 
-from homerag.chunking import BLOCK_SEPARATOR, CHUNKERS, fixed_size_chunks, section_text
+from homerag.chunking import (
+    BLOCK_SEPARATOR,
+    CHUNKERS,
+    fixed_size_chunks,
+    section_chunks,
+    section_text,
+)
 from homerag.config import ChunkingConfig
 from homerag.models import Block, Book, Section
 
@@ -107,3 +113,47 @@ def test_section_text_joins_blocks_as_the_running_text_does() -> None:
     (chunk,) = fixed_size_chunks(book, cfg(10, 0), word_spans)
 
     assert section_text(book.sections[0]) == "one two" + BLOCK_SEPARATOR + "three" == chunk.text
+
+
+def test_section_chunks_never_cross_a_section() -> None:
+    book = Book("b", (section("a", words("a", 6)), section("b", words("b", 6))))
+
+    chunks = section_chunks(book, cfg(10, 2), word_spans)
+
+    assert [(c.id, c.text) for c in chunks] == [("a#1", words("a", 6)), ("b#1", words("b", 6))]
+
+
+def test_section_chunks_pack_whole_blocks_up_to_the_size() -> None:
+    texts = (words("x", 4), words("y", 5), words("z", 4))
+    book = Book("b", (section("a", *texts, pages=("1", "2", "3")),))
+
+    chunks = section_chunks(book, cfg(10, 2), word_spans)
+
+    assert [c.text for c in chunks] == [texts[0] + BLOCK_SEPARATOR + texts[1], texts[2]]
+    assert [c.page for c in chunks] == ["1", "3"]
+
+
+def test_section_chunks_window_only_a_block_longer_than_the_size() -> None:
+    book = Book("b", (section("a", words("s", 3), words("w", 25)),))
+
+    chunks = section_chunks(book, cfg(10, 2), word_spans)
+
+    assert [len(c.text.split()) for c in chunks] == [3, 10, 10, 9]
+    assert chunks[1].text.split()[-2:] == chunks[2].text.split()[:2]
+    assert [c.id for c in chunks] == ["a#1", "a#2", "a#3", "a#4"]
+
+
+def test_section_chunks_never_split_a_table() -> None:
+    table = Block("table", words("t", 25), "ch.xhtml")
+    intro = Block("paragraph", words("p", 3), "ch.xhtml")
+    book = Book("b", (Section("a", "A", 1, ("A",), "body", True, (intro, table)),))
+
+    chunks = section_chunks(book, cfg(10, 2), word_spans)
+
+    assert [c.text for c in chunks] == [words("p", 3), words("t", 25)]
+
+
+def test_section_chunks_skip_excluded_and_empty_sections() -> None:
+    book = Book("b", (section("index", "zebra", include=False), section("a", "")))
+
+    assert section_chunks(book, cfg(10, 2), word_spans) == []

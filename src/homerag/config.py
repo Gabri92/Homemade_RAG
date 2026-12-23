@@ -89,7 +89,7 @@ class LanguageGateConfig(_Section):
 
 
 class ChunkingConfig(_Section):
-    strategy: Literal["fixed"]
+    strategy: Literal["fixed", "sections"]
     size_tokens: int = Field(gt=0)
     overlap_tokens: int = Field(ge=0)
 

@@ -60,6 +60,64 @@ def fixed_size_chunks(book: Book, cfg: ChunkingConfig, token_spans: TokenSpans) 
     return chunks
 
 
+def section_chunks(book: Book, cfg: ChunkingConfig, token_spans: TokenSpans) -> list[Chunk]:
+    """Chunks that never cross a section, built from whole blocks where possible.
+
+    Consecutive blocks are packed up to `size_tokens`, so a short section is one chunk.
+    A table is never split, even when it is longer than that. Any other block that is
+    longer is cut into windows of `size_tokens` with `overlap_tokens` of overlap.
+    """
+    chunks = []
+    for section in book.sections:
+        if not section.include:
+            continue
+        ref = SectionRef(section.id, section.path)
+        text = section_text(section)
+        cuts = _section_cuts(section, cfg, token_spans(text))
+        for number, (start, end, page) in enumerate(cuts, start=1):
+            chunks.append(Chunk(f"{section.id}#{number}", (ref,), text[start:end], page))
+    return chunks
+
+
+def _section_cuts(
+    section: Section, cfg: ChunkingConfig, spans: list[tuple[int, int]]
+) -> list[tuple[int, int, str | None]]:
+    """(start, end, page) of each chunk, as character offsets in `section_text(section)`."""
+    token_starts = [start for start, _ in spans]
+
+    def tokens_between(start: int, end: int) -> int:
+        return bisect_left(token_starts, end) - bisect_left(token_starts, start)
+
+    cuts: list[tuple[int, int, str | None]] = []
+    packed: tuple[int, int, str | None] | None = None  # the blocks waiting to be a chunk
+    offset = 0
+    for block in section.blocks:
+        start, end = offset, offset + len(block.text)
+        offset = end + len(BLOCK_SEPARATOR)
+        if packed and tokens_between(packed[0], end) <= cfg.size_tokens:
+            packed = (packed[0], end, packed[2])
+            continue
+        if packed:
+            cuts.append(packed)
+            packed = None
+        if block.kind == "table" or tokens_between(start, end) <= cfg.size_tokens:
+            packed = (start, end, block.page)
+        else:
+            inside = spans[bisect_left(token_starts, start) : bisect_left(token_starts, end)]
+            cuts.extend((a, b, block.page) for a, b in _windows(inside, cfg))
+    if packed:
+        cuts.append(packed)
+    return [cut for cut in cuts if tokens_between(cut[0], cut[1])]
+
+
+def _windows(spans: list[tuple[int, int]], cfg: ChunkingConfig) -> list[tuple[int, int]]:
+    """Character offsets of overlapping token windows covering all of `spans`."""
+    step = cfg.size_tokens - cfg.overlap_tokens
+    # Stop once the remaining tokens are all inside the previous window's overlap.
+    starts = range(0, max(len(spans) - cfg.overlap_tokens, 1), step)
+    return [(spans[i][0], spans[min(i + cfg.size_tokens, len(spans)) - 1][1]) for i in starts]
+
+
 def section_text(section: Section) -> str:
     """A section's blocks joined as in the running text, so a chunk's text can be found in it."""
     return BLOCK_SEPARATOR.join(block.text for block in section.blocks)
@@ -86,4 +144,5 @@ def _running_text(book: Book) -> tuple[str, list[_Piece]]:
 
 CHUNKERS: dict[str, Chunker] = {
     "fixed": fixed_size_chunks,
+    "sections": section_chunks,
 }
