@@ -35,6 +35,7 @@ Every change to the RAG pipeline is a measured experiment (CLAUDE.md rule 2). Th
 
 ## 5. Record
 
+- Add the experiment's section to `docs/experiments.md`, whether it won or not: architecture before and after (Mermaid diagrams), why the change, eval comparison and decision. Numbers and question ids only, never book text.
 - Commit on `exp/<name>`: the config (and nothing from `eval/runs/`, which is gitignored), with a message like:
 
   ```
@@ -46,6 +47,6 @@ Every change to the RAG pipeline is a measured experiment (CLAUDE.md rule 2). Th
   Decision: kept / not kept, because ...
   ```
 
-- If it wins: draft an ADR in `docs/adr/` (template `0000-template.md`) recording the winning config and the numbers, and add a line to `CHANGELOG.md` under `[Unreleased]`. If it loses, the commit message is the record.
+- If it wins: draft an ADR in `docs/adr/` (template `0000-template.md`) recording the winning config and the numbers, and add a line to `CHANGELOG.md` under `[Unreleased]`. If it loses, the section and the commit message are the record.
 - Keep `docs/commands.md` and the steering files aligned if the experiment added a command or a strategy.
 - Never push or merge: tell the user the branch is ready.
