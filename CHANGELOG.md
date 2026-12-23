@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 ## [Unreleased]
 
 ### Added
+- Phase 5 review in `docs/roadmap.md`: what the baseline misses on both golden sets (with a free top-20 probe), each retrieval lever weighed by effort, cost per run, latency on the hosted demo and new dependencies, and a proposed order (5.1 → 5.2 → 5.3 → 5.5 → 5.7 → 5.6 → 5.4 → 5.9, with 5.8 next to Phase 7). The roadmap also records the order of the remaining phases: 5 → 6 → 7 → 4b → 8.
 - Privacy notice for the public demo, in the Space's README (section "Privacy"). It names the controller and a contact, says what is processed, why and for how long, where the data goes (Anthropic and Hugging Face, in the US) and the visitor's rights. At the bottom of the page, under both columns (also when they are stacked on a phone), the chat now asks visitors not to enter personal or health data, with a link to the notice. The link comes from `homerag chat --privacy-url`, which the Space's `app.py` builds from `SPACE_ID`; on this machine there is no link.
 
 ## [0.6.1] - 2026-11-30

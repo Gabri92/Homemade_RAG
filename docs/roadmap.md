@@ -3,6 +3,8 @@
 Guiding principle: **eval-driven development**. First build the way to measure, then optimize.
 Each phase has a concrete deliverable and a learning goal.
 
+**Order of the remaining phases** (chosen by the author, 2026-12-23): 5 → 6 → 7 → 4b → 8, with Phase 8 optional. The pipeline is optimized and compared with the external baselines on the curated demo that is already online; uploads (4b) come after them.
+
 ---
 
 ## Phase 0 — Project setup ✅ (v0.1.0)
@@ -149,6 +151,45 @@ How to run them:
 - **Before starting**, review this list as a cost/complexity versus expected-gain trade-off, using the baseline run: implementation effort, cost per run (LLM calls for contextual chunking and query rewriting), latency, and which question categories the baseline fails. The order of the experiments follows from that review, not from the numbering.
 - **One lever at a time**, always against the previous best run; a lever is kept only if it improves the metric and the question category it was meant for.
 - The chunking levers lie on three axes (`architecture.md` §5): where to cut, what to add to a chunk, what to give the LLM. Combinations across axes are tried last, starting from the levers that won.
+
+### Review before starting (2026-12-23)
+
+**What the baseline misses.** Book: retrieval-only run `20261126-152611-baseline` and full run `20261125-121518-baseline`. Exercise science: `20261126-153014` (27 generated questions) and `20261126-151348` (7 hand-written questions citing sections). A free probe with `top_k: 20` shows how far down the missed sections sit.
+
+| | Book (26 questions) | Exercise science (27 + 7) |
+|---|---|---|
+| hit@5 / MRR | 0.77 / 0.61 | 0.93 / 0.75; 1.00 / 0.76 |
+| Missed in the top 5 | 6: `table` 3, `follow_up` 2, `factual` 1 | 2 (`conceptual`, `factual`); none |
+| Of those, inside the top 20 | 2 (ranks 11 and 12) | 1 (rank 8) |
+| Hit, but first relevant chunk at rank 2–4 | 8 | 9; 3 |
+| Chunks covering ≥ 2 sections | 60% (242 of 403) | 81% (227 of 279) |
+
+- **Two of the three missed `table` questions cannot be fixed by retrieval**: the table they need is published as an image, and the text holds only its caption (`ingestion-findings.md` #3 and #7). The `table` hit@5 on the book stops at 3 of 5 whatever retrieval does, unless the five table images are transcribed ("Figures with Claude's multimodality", under "Later"). A third `table` question is retrieved at rank 1 but declined, probably because its table is cut across chunks (to check with `homerag search --text`).
+- **`follow_up` misses need the question rewritten first** (Phase 6.3). Two questions (one `factual`, one `table`) are answered correctly without their cited section: their references may be too narrow.
+- **The largest measured weakness is ranking, not hits**: on both documents most questions find their section, but often at rank 2–4, and most chunks cover several sections, which dilutes their vectors.
+
+**The levers, weighed.** Effort is the code to write. Cost is per evaluation run, on top of the about $1.1 (book) and $1.3 (exercise science) that a full run costs when every answer is paid again, as it is after any change to the chunks. Latency is what the hosted demo (Hugging Face CPU) adds to each question.
+
+| # | Lever | Effort | Cost per run | Demo latency | New dependency | Aimed at |
+|---|---|---|---|---|---|---|
+| 5.1 | Structure-aware chunking | Medium: a chunker in `CHUNKERS`, long sections split, tables intact | Retrieval free; answers paid again | None (index built offline) | No | Multi-section chunks, the split table, rank 2–4 questions |
+| 5.2 | Chunk size and k | Config only | Free loop; larger k = longer prompts | Larger k = longer prompts | No | The sweet spot of the winning cutter |
+| 5.3 | Hybrid dense + BM25 (RRF) | Medium: a second index, so `Retriever`'s signature changes | Free | Milliseconds | `rank-bm25`, or BM25 written in `numpy` (about 30 lines) | Exact terms; few missed questions hinge on them, since the golden questions use the reader's words |
+| 5.4 | Query rewriting (multi-query, HyDE) | Medium: one LLM call before retrieval, a new prompt | Cents (a small model, cached) | One more API call (about 1 s), a fraction of a cent | No | Questions phrased far from the text; overlaps with Phase 6.3 |
+| 5.5 | Cross-encoder reranker | Low: `sentence-transformers` already has it, the model is already chosen | Free | **Seconds**: a 568M-parameter model over 20 candidates on CPU, plus memory and a longer cold start (to measure on the Space) | No | MRR: the questions at rank 2–4 (8 on the book, 12 on exercise science) and the three found at ranks 8–12. Cannot reach sections outside the candidates |
+| 5.6 | Contextual chunking | Medium: an enricher step after the chunker, prompt caching in `llm.py` | One LLM call per chunk (403 + 279) when the index is built: about $1 with a small model and the document cached, much less with only its chapter; each 4b upload would pay it too | None | No | Chunks that are ambiguous alone. A free variant comes first: prefix each chunk with its section path |
+| 5.7 | Parent-child | Medium: a parent lookup after retrieval | Longer prompts, every answer paid again | Longer prompts, more input cost per question | No | `multi_hop` recall (0.75) and partial answers; measured only by a full run |
+| 5.8 | Generic pipeline baseline | High: a separate tool and script | Like a full run | None (not shipped) | Yes (Docling, Unstructured, or pandoc) | Not a lever: it measures what our ingestion is worth |
+| 5.9 | Semantic chunking | Medium: sentence splitting + similarity | Free (local embeddings) | None | No | Documents with little structure: no expected gain on these two; matters for 4b uploads |
+
+**Proposed order**: 5.1 → 5.2 → 5.3 → 5.5 → 5.7 → 5.6 → 5.4 → 5.9; 5.8 moves next to Phase 7, the other build-versus-buy comparison.
+- 5.1 first: it targets the measured cause (diluted multi-section chunks, tables cut across chunks), costs nothing at query time and needs no dependency. Under ADR 0005's lenient rule ("at least one cited section"), one section per chunk can lower hit@k by construction: read it per question and confirm with the full run.
+- 5.2 right after, because the sweet spot depends on the cutter, and the loop is free.
+- 5.3 before 5.5: it is cheap and widens the candidate pool the reranker reorders.
+- 5.5 has the largest expected gain on MRR, and the largest cost for the demo. It is kept only if its latency on the Space is acceptable.
+- 5.7, 5.6 and 5.4 change prompts or add LLM calls, so they come once the cheap levers are settled. 5.4 can share its call with the follow-up condensing of Phase 6.3.
+- Outside retrieval: transcribing the five table images is the only fix for two of the five `table` questions.
+- Every experiment runs on both golden sets. The full exercise-science runs predate its current `book.json`, so the first experiment runs its base again.
 
 **Learning:** understand *which lever moves which metric* and in which question category.
 **Deliverable:** comparison report between runs + a reasoned choice of the best config, including its cost and complexity (recorded in an ADR).
