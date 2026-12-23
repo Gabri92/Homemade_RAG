@@ -144,7 +144,6 @@ Each row is an experiment with its own config; it is always compared with the pr
 | 5.5 | Cross-encoder reranker | Improves precision of the top 5 |
 | 5.6 | Contextual chunking | Improves ambiguous chunks |
 | 5.7 | Parent-child | Improves `multi_hop` / `conceptual` |
-| 5.8 | **Generic pipeline baseline**: ingestion and chunking with a public tool versus our ingestion, with the same retrieval, LLM and golden set. **Tool to be evaluated** before the experiment (candidates: LlamaIndex, Unstructured, Docling, pandoc + a simple chunker), based on ePub support, output quality and dependencies | Measures how much the data work is worth (tables, glossary, repeated pull quotes, roles) and on which question categories. The baseline remains **only** a point of comparison (ADR 0001: no framework in the main pipeline) |
 | 5.9 | Semantic chunking (cut where consecutive sentences stop being similar) | Helps documents with little structure; probably no gain on the reference book, so it is also measured on the corpus |
 
 How to run them:
@@ -179,10 +178,9 @@ How to run them:
 | 5.5 | Cross-encoder reranker | Low: `sentence-transformers` already has it, the model is already chosen | Free | **Seconds**: a 568M-parameter model over 20 candidates on CPU, plus memory and a longer cold start (to measure on the Space) | No | MRR: the questions at rank 2–4 (8 on the book, 12 on exercise science) and the three found at ranks 8–12. Cannot reach sections outside the candidates |
 | 5.6 | Contextual chunking | Medium: an enricher step after the chunker, prompt caching in `llm.py` | One LLM call per chunk (403 + 279) when the index is built: about $1 with a small model and the document cached, much less with only its chapter; each 4b upload would pay it too | None | No | Chunks that are ambiguous alone. A free variant comes first: prefix each chunk with its section path |
 | 5.7 | Parent-child | Medium: a parent lookup after retrieval | Longer prompts, every answer paid again | Longer prompts, more input cost per question | No | `multi_hop` recall (0.75) and partial answers; measured only by a full run |
-| 5.8 | Generic pipeline baseline | High: a separate tool and script | Like a full run | None (not shipped) | Yes (Docling, Unstructured, or pandoc) | Not a lever: it measures what our ingestion is worth |
 | 5.9 | Semantic chunking | Medium: sentence splitting + similarity | Free (local embeddings) | None | No | Documents with little structure: no expected gain on these two; matters for 4b uploads |
 
-**Proposed order**: 5.1 → 5.2 → 5.3 → 5.5 → 5.7 → 5.6 → 5.4 → 5.9; 5.8 moves next to Phase 7, the other build-versus-buy comparison.
+**Proposed order**: 5.1 → 5.2 → 5.3 → 5.5 → 5.7 → 5.6 → 5.4 → 5.9. The generic pipeline baseline (formerly 5.8) is not a lever but a build-versus-buy comparison, needs a new dependency and does not change the product: it moved to Phase 7 (7.3).
 - 5.1 first: it targets the measured cause (diluted multi-section chunks, tables cut across chunks), costs nothing at query time and needs no dependency. Under ADR 0005's lenient rule ("at least one cited section"), one section per chunk can lower hit@k by construction: read it per question and confirm with the full run.
 - 5.2 right after, because the sweet spot depends on the cutter, and the loop is free.
 - 5.3 before 5.5: it is cheap and widens the candidate pool the reranker reorders.
@@ -211,12 +209,13 @@ How to run them:
 
 ## Phase 7 — Comparison with external baselines
 
-Both baselines answer the same build-versus-buy question: how much does our own pipeline add over an approach that needs little or no pipeline at all?
+The three baselines answer the same build-versus-buy question: how much does our own pipeline add over an approach that needs little or no pipeline at all?
 
 1. **Long context**: a generator that receives the whole book in context with prompt caching.
-2. **Managed "all-in-one" RAG**: the book uploaded to a hosted retrieval service (candidates to evaluate before the experiment: an LLM provider's file search, Bedrock Knowledge Bases, Vertex AI RAG Engine, Azure AI Search), with default settings. Like experiment 5.8, it stays **only** a point of comparison (ADR 0001). Copyright check first: uploading the book to a third-party service must be allowed for personal use and the data must not be shared or retained beyond the experiment.
+2. **Managed "all-in-one" RAG**: the book uploaded to a hosted retrieval service (candidates to evaluate before the experiment: an LLM provider's file search, Bedrock Knowledge Bases, Vertex AI RAG Engine, Azure AI Search), with default settings. It stays **only** a point of comparison (ADR 0001). Copyright check first: uploading the book to a third-party service must be allowed for personal use and the data must not be shared or retained beyond the experiment.
+3. **Generic pipeline baseline** (formerly experiment 5.8, moved here on 2026-12-23): ingestion and chunking with a public tool versus our ingestion, with the same retrieval, LLM and golden set. **Tool to be evaluated** before the experiment (candidates: LlamaIndex, Unstructured, Docling, pandoc + a simple chunker), based on ePub support, output quality and dependencies. Measures how much the data work is worth (tables, glossary, repeated pull quotes, roles) and on which question categories. Like the others, it stays **only** a point of comparison (ADR 0001: no framework in the main pipeline).
 
-Same golden set and judge for both: compare quality per question category, citation precision, cost and latency with the best RAG config.
+Same golden set and judge for all three: compare quality per question category, citation precision, cost and latency with the best RAG config.
 
 **Learning:** understand concretely the trade-offs of RAG vs long context, and of a custom pipeline vs a managed one.
 **Deliverable:** comparison table + conclusions in `docs/adr/`.
