@@ -187,7 +187,9 @@ How to run them:
 - 5.5 has the largest expected gain on MRR, and the largest cost for the demo. It is kept only if its latency on the Space is acceptable.
 - 5.4, 5.7 and 5.6 add LLM calls or longer prompts, so they come once the cheap levers are settled. 5.4 comes first of the three (the author's choice); it can later share its call with the follow-up condensing of Phase 6.3.
 - Outside retrieval: transcribing the five table images is the only fix for two of the five `table` questions.
-- Every experiment runs on both golden sets. The full exercise-science runs predate its current `book.json`, so the first experiment runs its base again.
+- Experiments are evaluated and decided on the golden set of the reference book (the author's choice, 2026-12-23, after the cost of running both). The exercise-science set measures the demo, so run it before a winning config changes the demo's.
+
+> 5.1 done (2026-12-23): not kept, correct 0.77 → 0.70 (`experiments.md`).
 
 **Learning:** understand *which lever moves which metric* and in which question category.
 **Deliverable:** comparison report between runs + a reasoned choice of the best config, including its cost and complexity (recorded in an ADR).

@@ -4,7 +4,7 @@ How the pipeline changes, one experiment at a time (`roadmap.md`, Phase 5 onward
 
 1. **Architecture change**: a diagram before and a diagram after.
 2. **Why**: the problem measured in the previous best run, and the hypothesis.
-3. **Eval comparison**: both golden sets, base run against candidate run, per category and per question, then the decision.
+3. **Eval comparison**: the golden set of the reference book, base run against candidate run, per category and per question, then the decision. Experiments are decided on the book (the author's choice, 2026-12-23); the exercise-science set is not run for them.
 
 Only numbers, category names and question ids: no text from the reference book.
 
@@ -35,7 +35,7 @@ What it misses is listed in `roadmap.md`, "Review before starting".
 
 ## 5.1 Structure-aware chunking
 
-**Status:** retrieval measured (2026-12-23), answers not yet graded, no decision.
+**Status:** not kept (2026-12-23). The baseline stays.
 
 ### Architecture change
 
@@ -91,4 +91,28 @@ Questions whose MRR changed:
 | Generated | q-006, q-008, q-014, q-015, q-027 | q-005, q-007 (lost), q-013 (lost), q-016, q-020, q-021 |
 | Hand-written | none | q-103, q-109 (lost) |
 
-**Reading so far.** Retrieval does not improve. The metric favours the baseline by construction (a chunk counts as relevant if any of its sections is cited, ADR 0005), so only graded answers can tell whether the new chunks serve the model better or worse. The chunks also got much shorter, above all on the exercise-science document (45 of 481 are under 50 words): short sections now stand alone, without their title. That may explain part of the loss, and would be a separate experiment (merge short sections, or prefix the section path).
+The exercise-science numbers above are retrieval only, measured before the choice to decide on the book.
+
+**Graded answers, book** (30 questions; base `20261223-114756`, candidate `20261223-114419`):
+
+| Category | n | correct | declined |
+|---|---|---|---|
+| `multi_hop` | 4 | 0.88 → 0.75 | 0.00 → 0.00 |
+| `conceptual` | 6 | 0.92 → 0.92 | 0.00 → 0.00 |
+| `follow_up` | 3 | 0.50 → 0.33 | 0.33 → 0.33 |
+| `factual` | 8 | 0.88 → 0.69 | 0.00 → 0.25 |
+| `table` | 5 | 0.30 → 0.40 | 0.60 → 0.60 |
+| `out_of_scope` | 4 | 1.00 → 1.00 | 1.00 → 1.00 |
+| all | 30 | 0.77 → 0.70 | 0.27 → 0.33 |
+
+faithful 0.97 → 1.00. Cost per run 1.14 → 0.89 USD: shorter chunks make shorter prompts.
+
+| Better | Worse |
+|---|---|
+| q-021 (partial → correct, rank 4 → 2) | q-004 (partial → incorrect), q-010 (rank 1 → 4), q-012, q-013, q-017 (each correct → partial) |
+
+### Decision
+
+Not kept: the two categories it was meant for moved apart (`table` up by one question's half point, `factual` clearly down), and the total fell. Several of the lost points are answers that now miss part of a list or a figure: a likely reading, not verified, is that a chunk of one short section gives the model less context than a 500-token window. The chunks also lack their section title, and many are very short (above all on the exercise-science document, 45 of 481 under 50 words). Merging short sections, or prefixing the section path, would each be a separate experiment.
+
+The `sections` strategy stays in the code, unused by the baseline: 5.6 and 5.7 build on chunks that stay inside one section.
